@@ -140,6 +140,16 @@ export const api = {
       body: JSON.stringify({ id }),
     }),
 
+  optimizeReport: (payload: {
+    period: ReportPeriod;
+    title: string;
+    markdown: string;
+  }) =>
+    request<{ markdown: string; provider: string; model: string }>('/report-optimize', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
   pickDirectory: () =>
     request<{ supported: boolean; cancelled?: boolean; path: string | null }>(
       '/pick-directory',

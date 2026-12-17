@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { api } from '../api';
 import type { GeneratedReport, ReportPeriod, ReportRecord } from '../types';
 import { PERIOD_LABELS } from '../utils';
 
@@ -93,6 +94,8 @@ export const ReportDrawer: React.FC<ReportDrawerProps> = ({
 }) => {
   const [mode, setMode] = useState<'preview' | 'edit'>('preview');
   const [draftMarkdown, setDraftMarkdown] = useState('');
+  const [beforeOptimizeMarkdown, setBeforeOptimizeMarkdown] = useState<string | null>(null);
+  const [optimizing, setOptimizing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -102,8 +105,10 @@ export const ReportDrawer: React.FC<ReportDrawerProps> = ({
   useEffect(() => {
     if (viewingRecord) {
       setDraftMarkdown(viewingRecord.markdown);
+      setBeforeOptimizeMarkdown(null);
     } else if (generated) {
       setDraftMarkdown(generated.markdown);
+      setBeforeOptimizeMarkdown(null);
     }
   }, [viewingRecord, generated]);
 
@@ -113,7 +118,31 @@ export const ReportDrawer: React.FC<ReportDrawerProps> = ({
       if (e.key === 'Escape') onClose();
     };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
+    const handleAiOptimize = async () => {
+    if (optimizing) return;
+    if (!draftMarkdown.trim()) {
+      onToast('当前报告内容为空，无法进行 AI 优化');
+      return;
+    }
+    setOptimizing(true);
+    try {
+      const prev = draftMarkdown;
+      const res = await api.optimizeReport({
+        period,
+        title: activeTitle,
+        markdown: prev,
+      });
+      setBeforeOptimizeMarkdown(prev);
+      setDraftMarkdown(res.markdown);
+      onToast(`已完成 AI 提炼优化（${res.model}）`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'AI 优化失败');
+    } finally {
+      setOptimizing(false);
+    }
+  };
+
+  return () => document.removeEventListener('keydown', onKey);
   }, [open, onClose]);
 
   const handleCopy = async () => {
@@ -130,6 +159,30 @@ export const ReportDrawer: React.FC<ReportDrawerProps> = ({
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
     onToast('已复制 Markdown 到剪贴板');
+  };
+
+  const handleAiOptimize = async () => {
+    if (optimizing) return;
+    if (!draftMarkdown.trim()) {
+      onToast('当前报告内容为空，无法进行 AI 优化');
+      return;
+    }
+    setOptimizing(true);
+    try {
+      const prev = draftMarkdown;
+      const res = await api.optimizeReport({
+        period,
+        title: activeTitle,
+        markdown: prev,
+      });
+      setBeforeOptimizeMarkdown(prev);
+      setDraftMarkdown(res.markdown);
+      onToast(`已完成 AI 提炼优化（${res.model}）`);
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : 'AI 优化失败');
+    } finally {
+      setOptimizing(false);
+    }
   };
 
   return (
@@ -219,10 +272,35 @@ export const ReportDrawer: React.FC<ReportDrawerProps> = ({
               编辑 Markdown
             </button>
           </div>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+            {beforeOptimizeMarkdown !== null ? (
+              <button
+                type="button"
+                className="hpw-btn hpw-btn-sm hpw-btn-ghost"
+                disabled={optimizing}
+                data-tip="恢复 AI 优化前的原始报告内容"
+                onClick={() => {
+                  setDraftMarkdown(beforeOptimizeMarkdown);
+                  setBeforeOptimizeMarkdown(null);
+                  onToast('已还原优化前原稿');
+                }}
+              >
+                ↩️ 还原原稿
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="hpw-btn hpw-btn-sm hpw-btn-accent-soft"
+              disabled={optimizing || !draftMarkdown.trim()}
+              data-tip="使用当前 DSH 模型合并零碎任务并提炼汇报正文"
+              onClick={() => void handleAiOptimize()}
+            >
+              {optimizing ? '✨ 优化中...' : '✨ AI 一键优化'}
+            </button>
             <button
               type="button"
               className="hpw-btn hpw-btn-sm"
+              disabled={optimizing}
               data-tip="按最新任务与历史归档重新汇总"
               onClick={onReaggregate}
             >
