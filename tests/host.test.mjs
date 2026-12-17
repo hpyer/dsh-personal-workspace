@@ -257,8 +257,8 @@ test('HTTP routes support inspect-directory, project rename with task sync, and 
 
     // 5. 删除项目：默认不删除历史任务，任务保留并保留原项目名快照
     const delKeep = await invokeRoute(
-      'DELETE',
-      `/hpyer-personal-workspace/api/projects/${p1.id}`,
+      'POST',
+      `/hpyer-personal-workspace/api/projects/${p1.id}/delete`,
       { deleteTasks: false },
       { id: p1.id },
     );
@@ -279,8 +279,8 @@ test('HTTP routes support inspect-directory, project rename with task sync, and 
       })
     ).data.task;
     const delAll = await invokeRoute(
-      'DELETE',
-      `/hpyer-personal-workspace/api/projects/${p2.id}`,
+      'POST',
+      `/hpyer-personal-workspace/api/projects/${p2.id}/delete`,
       { deleteTasks: true },
       { id: p2.id },
     );
@@ -446,8 +446,8 @@ test('HTTP routes support reading git commits, deduplicated batch import, and ed
     // 4. 手动编辑与清空任务备注
     const targetTask = firstImport.data.tasks[0];
     const edited = await invokeRoute(
-      'PATCH',
-      `/hpyer-personal-workspace/api/tasks/${targetTask.id}`,
+      'POST',
+      `/hpyer-personal-workspace/api/tasks/${targetTask.id}/update`,
       { note: '手动补充的新备注内容' },
       { id: targetTask.id },
     );
@@ -455,12 +455,16 @@ test('HTTP routes support reading git commits, deduplicated batch import, and ed
     assert.equal(edited.data.task.note, '手动补充的新备注内容');
 
     const cleared = await invokeRoute(
-      'PATCH',
-      `/hpyer-personal-workspace/api/tasks/${targetTask.id}`,
+      'POST',
+      `/hpyer-personal-workspace/api/tasks/${targetTask.id}/update`,
       { note: '' },
       { id: targetTask.id },
     );
     assert.equal(cleared.data.task.note, undefined);
+
+    // 5. 校验所有带路径参数的路由路径唯一，避免与 DSH 路由器发生重复注册冲突
+    const paramPaths = routes.map((r) => r.path).filter((p) => p.includes(':'));
+    assert.equal(paramPaths.length, new Set(paramPaths).size);
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
   }

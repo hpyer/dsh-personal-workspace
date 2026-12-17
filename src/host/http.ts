@@ -115,24 +115,28 @@ export function registerWorkspaceRoutes(
       params?: Record<string, string>,
     ) => Promise<void>,
   ) => {
-    const dispose = webServer.register({
-      method,
-      path: `${ROUTE_PREFIX}${subPath}`,
-      auth: 'required',
-      handler: async (req, res, params) => {
-        try {
-          await handler(req, res, params);
-        } catch (err) {
-          if (err instanceof HttpError) {
-            sendJson(res, err.statusCode, { error: err.message });
-          } else {
-            const msg = err instanceof Error ? err.message : 'Internal server error';
-            sendJson(res, 500, { error: msg });
+    try {
+      const dispose = webServer.register({
+        method,
+        path: `${ROUTE_PREFIX}${subPath}`,
+        auth: 'required',
+        handler: async (req, res, params) => {
+          try {
+            await handler(req, res, params);
+          } catch (err) {
+            if (err instanceof HttpError) {
+              sendJson(res, err.statusCode, { error: err.message });
+            } else {
+              const msg = err instanceof Error ? err.message : 'Internal server error';
+              sendJson(res, 500, { error: msg });
+            }
           }
-        }
-      },
-    });
-    if (typeof dispose === 'function') cleanups.push(dispose);
+        },
+      });
+      if (typeof dispose === 'function') cleanups.push(dispose);
+    } catch (err) {
+      console.error(`[personal-workspace] Failed to register route ${method} ${ROUTE_PREFIX}${subPath}:`, err);
+    }
   };
 
   // 1. 获取全量工作台状态
@@ -240,9 +244,9 @@ export function registerWorkspaceRoutes(
     sendJson(res, 200, result);
   });
 
-  // 4.1 软删除项目（支持选择是否同步软删除历史任务，默认不删除）
-  mount('DELETE', '/api/projects/:id', async (req, res, params) => {
-    const id = extractParamId(req, params, 1);
+  // 4.1 软删除项目（使用独立子路径避免与 PATCH /api/projects/:id 冲突）
+  mount('POST', '/api/projects/:id/delete', async (req, res, params) => {
+    const id = extractParamId(req, params, 2);
     const urlObj = new URL(req.url || '/', 'http://localhost');
     const queryFlag = urlObj.searchParams.get('deleteTasks');
     const body = await readJsonBody<{ deleteTasks?: boolean }>(req);
@@ -334,9 +338,9 @@ export function registerWorkspaceRoutes(
     sendJson(res, 201, { task: result });
   });
 
-  // 6.1 更新任务（支持编辑备注、标题、分类）
-  mount('PATCH', '/api/tasks/:id', async (req, res, params) => {
-    const id = extractParamId(req, params, 1);
+  // 6.1 更新任务（使用独立子路径避免与 DELETE /api/tasks/:id 冲突）
+  mount('POST', '/api/tasks/:id/update', async (req, res, params) => {
+    const id = extractParamId(req, params, 2);
     const body = await readJsonBody<{
       title?: string;
       note?: string;

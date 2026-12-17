@@ -24,7 +24,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
   const data = (await res.json().catch(() => ({}))) as { error?: string } & T;
   if (!res.ok) {
-    throw new Error(data.error || `Request failed (${res.status})`);
+    const method = (init?.method ?? 'GET').toUpperCase();
+    throw new Error(data.error || `Request failed (${res.status}: ${method} ${path})`);
   }
   return data;
 }
@@ -57,9 +58,9 @@ export const api = {
 
   deleteProject: (id: string, deleteTasks = false) =>
     request<{ ok: boolean; project: Project; deletedTaskCount: number }>(
-      `/projects/${encodeURIComponent(id)}?deleteTasks=${deleteTasks ? 'true' : 'false'}`,
+      `/projects/${encodeURIComponent(id)}/delete`,
       {
-        method: 'DELETE',
+        method: 'POST',
         body: JSON.stringify({ deleteTasks }),
       },
     ),
@@ -86,8 +87,8 @@ export const api = {
     id: string,
     payload: { title?: string; note?: string; category?: string },
   ) =>
-    request<{ task: Task }>(`/tasks/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
+    request<{ task: Task }>(`/tasks/${encodeURIComponent(id)}/update`, {
+      method: 'POST',
       body: JSON.stringify(payload),
     }),
 
