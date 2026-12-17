@@ -34,21 +34,6 @@ import { ReportDrawer } from './ReportDrawer';
 
 const THEME_STORAGE_KEY = 'hpw-theme-mode';
 
-function detectDesktopShell(): boolean {
-  if (typeof window === 'undefined') return false;
-  const win = window as Window & {
-    electron?: unknown;
-    __TAURI__?: unknown;
-    __TAURI_INTERNALS__?: unknown;
-  };
-  return Boolean(
-    win.electron ||
-      win.__TAURI__ ||
-      win.__TAURI_INTERNALS__ ||
-      /\bElectron\//i.test(navigator.userAgent),
-  );
-}
-
 function readStoredThemeMode(): ThemeMode {
   try {
     const val = localStorage.getItem(THEME_STORAGE_KEY);
@@ -558,15 +543,14 @@ export const Dashboard: React.FC = () => {
         if (entry?.isDirectory) {
           const childEntries = await readAllChildEntries(entry);
           const browserReadmeTitle = await extractBrowserReadmeTitle(childEntries);
-          const envHint = detectDesktopShell()
-            ? '未能获取该目录的完整路径，如需绑定 Git 仓库请点击下方「选择目录」'
-            : '当前为浏览器环境，受安全限制无法读取本机绝对路径，如需绑定 Git 仓库请点击下方「选择目录」';
+          const envHint =
+            '当前容器未提供本机绝对路径，如需绑定 Git 仓库请点击下方「选择目录」';
           openNewProjectModal({
             name: browserReadmeTitle || entry.name,
             repoPath: '',
             dropNotice: browserReadmeTitle
-              ? `已从 README 提取标题「${browserReadmeTitle}」。${envHint}`
-              : `已识别拖放目录「${entry.name}」。${envHint}`,
+              ? `已从 README 提取标题「${browserReadmeTitle}」（${envHint}）`
+              : `已识别拖放目录「${entry.name}」（${envHint}）`,
           });
           return;
         }
@@ -598,6 +582,31 @@ export const Dashboard: React.FC = () => {
       return null;
     }
   }, [showToast]);
+
+  const handleNewProjectFromLocalDir = useCallback(async () => {
+    const picked = await pickSystemDirectory();
+    if (!picked) return;
+    try {
+      const info = await api.inspectDirectory(picked);
+      if (!info.exists || !info.isDirectory) {
+        showToast('所选路径不是有效目录');
+        return;
+      }
+      const titlePart = info.readmeTitle
+        ? `已从 README 提取标题「${info.readmeTitle}」`
+        : `已识别目录「${info.name}」`;
+      const gitPart = info.isGitRepo
+        ? '并自动填入本地 Git 仓库路径'
+        : '（该目录未检测到 Git 仓库）';
+      openNewProjectModal({
+        name: info.title || info.name,
+        repoPath: info.isGitRepo ? info.path : '',
+        dropNotice: `${titlePart}${gitPart}`,
+      });
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : '读取目录信息失败');
+    }
+  }, [pickSystemDirectory, openNewProjectModal, showToast]);
 
   const probeAndPromptGitImport = useCallback(async (project: Project) => {
     if (!project.repoPath) return;
@@ -1134,9 +1143,7 @@ export const Dashboard: React.FC = () => {
             <span className="hpw-drop-icon">📂</span>
             <span className="hpw-drop-title">松开鼠标，以该目录新建项目</span>
             <span className="hpw-drop-sub">
-              {detectDesktopShell()
-                ? '将自动读取 README 标题（无则取目录名），如检测到 Git 仓库也会同步填入路径'
-                : '将自动读取 README 标题（无则取目录名）；浏览器环境需在弹窗中手动选择仓库目录'}
+              将自动读取 README 标题（无则取目录名）；如需自动绑定 Git 仓库也可点击「从目录新建」
             </span>
           </div>
         </div>
@@ -1406,6 +1413,15 @@ export const Dashboard: React.FC = () => {
                 onClick={() => openNewProjectModal()}
               >
                 + 新建项目
+              </button>
+              <button
+                type="button"
+                className="hpw-btn hpw-btn-sm"
+                style={{ height: 28 }}
+                data-tip="通过系统目录选择器选择本地目录，自动识别 README 标题与 Git 仓库"
+                onClick={() => void handleNewProjectFromLocalDir()}
+              >
+                📂 从目录新建
               </button>
             </div>
             <div className="hpw-section-right">
