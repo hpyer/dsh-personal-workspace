@@ -97,3 +97,19 @@
 - **提交前检查**：
   - 确认未误提交个人数据文件（如 `workspace.json`、`*.bak`、`backups/`）、构建产物临时文件或任何密钥凭证。
   - 提交前至少完成一次类型检查 / 构建验证（代码变更时）。
+
+---
+
+## 7. 版本发布流程
+
+> **约束**：`CHANGELOG.md` **只能在发布新版本时编辑记录**，日常功能开发、缺陷修复或文档调整等其他情况均**不得**编辑 `CHANGELOG.md`。
+
+当用户要求「**发布新版本**」时，严格按以下流程执行：
+
+1. **分析版本号**：读取上一个版本 tag（或初始提交）以来的 `git log` 变动内容，按 SemVer 规范确定新版本号（存在不兼容变更升级 `major`，新增功能升级 `minor`，仅修复或杂项升级 `patch`）。
+2. **更新版本号**：更新 `package.json`（及项目内其他声明版本的文件）中的 `version` 字段。
+3. **更新 `CHANGELOG.md`**：将本次变动历史整理并记录到 `CHANGELOG.md`，使用 `## [X.Y.Z] - YYYY-MM-DD` 标题格式（GitHub Release Workflow 会自动从该标题段落提取发布描述）。
+4. **本地验证**：运行 `pnpm typecheck`、`pnpm build`、`pnpm test` 确保通过。
+5. **提交并打 Tag**：提交版本发布 commit（如 `chore(release): vX.Y.Z`），并创建对应版本号 tag（`git tag vX.Y.Z`）。
+6. **推送并触发发布**：一次性推送分支与所有 tags（`git push && git push --tags`），由 `.github/workflows/release.yml` 自动完成 npmjs.com 发布与 GitHub Release 创建，**无需等待 GitHub Actions 执行结果**。
+
