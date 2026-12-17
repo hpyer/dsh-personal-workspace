@@ -48,32 +48,29 @@ export const api = {
       syncTaskProjectName?: boolean;
     },
   ) =>
-    request<{ project: Project; updatedTaskCount?: number }>(
-      `/projects/${encodeURIComponent(id)}`,
-      {
-        method: 'PATCH',
-        body: JSON.stringify(payload),
-      },
-    ),
+    request<{ project: Project; updatedTaskCount?: number }>('/project-update', {
+      method: 'POST',
+      body: JSON.stringify({ id, ...payload }),
+    }),
 
   deleteProject: (id: string, deleteTasks = false) =>
     request<{ ok: boolean; project: Project; deletedTaskCount: number }>(
-      `/projects/${encodeURIComponent(id)}/delete`,
+      '/project-delete',
       {
         method: 'POST',
-        body: JSON.stringify({ deleteTasks }),
+        body: JSON.stringify({ id, deleteTasks }),
       },
     ),
 
   reorderProjects: (orderedIds: string[]) =>
-    request<{ ok: boolean }>('/projects/reorder', {
-      method: 'PATCH',
+    request<{ ok: boolean }>('/project-reorder', {
+      method: 'POST',
       body: JSON.stringify({ orderedIds }),
     }),
 
   saveCategories: (categories: TaskCategory[]) =>
-    request<{ categories: TaskCategory[] }>('/categories', {
-      method: 'PUT',
+    request<{ categories: TaskCategory[] }>('/categories-save', {
+      method: 'POST',
       body: JSON.stringify({ categories }),
     }),
 
@@ -87,34 +84,38 @@ export const api = {
     id: string,
     payload: { title?: string; note?: string; category?: string },
   ) =>
-    request<{ task: Task }>(`/tasks/${encodeURIComponent(id)}/update`, {
+    request<{ task: Task }>('/task-update', {
       method: 'POST',
-      body: JSON.stringify(payload),
+      body: JSON.stringify({ id, ...payload }),
     }),
 
   completeTask: (id: string) =>
-    request<{ task: Task }>(`/tasks/${encodeURIComponent(id)}/complete`, {
+    request<{ task: Task }>('/task-complete', {
       method: 'POST',
+      body: JSON.stringify({ id }),
     }),
 
   reopenTask: (id: string) =>
-    request<{ task: Task }>(`/tasks/${encodeURIComponent(id)}/reopen`, {
+    request<{ task: Task }>('/task-reopen', {
       method: 'POST',
+      body: JSON.stringify({ id }),
     }),
 
   deleteTask: (id: string) =>
-    request<{ task: Task }>(`/tasks/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
+    request<{ task: Task }>('/task-delete', {
+      method: 'POST',
+      body: JSON.stringify({ id }),
     }),
 
   restoreTask: (id: string) =>
-    request<{ task: Task }>(`/tasks/${encodeURIComponent(id)}/restore`, {
+    request<{ task: Task }>('/task-restore', {
       method: 'POST',
+      body: JSON.stringify({ id }),
     }),
 
   generateReport: (period: ReportPeriod) =>
     request<{ report: GeneratedReport }>(
-      `/report?period=${encodeURIComponent(period)}`,
+      `/report-generate?period=${encodeURIComponent(period)}`,
     ),
 
   saveReportArchive: (payload: {
@@ -128,14 +129,15 @@ export const api = {
     sourceReportIds: string[];
     sourceTaskIds: string[];
   }) =>
-    request<{ report: ReportRecord }>('/reports', {
+    request<{ report: ReportRecord }>('/report-save', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
 
   deleteReportArchive: (id: string) =>
-    request<{ ok: boolean }>(`/reports/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
+    request<{ ok: boolean }>('/report-delete', {
+      method: 'POST',
+      body: JSON.stringify({ id }),
     }),
 
   pickDirectory: () =>
@@ -157,7 +159,7 @@ export const api = {
     onlyMine?: boolean;
     limit?: number;
   }) =>
-    request<GitCommitsResponse>('/git/commits', {
+    request<GitCommitsResponse>('/git-commits', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -173,10 +175,10 @@ export const api = {
     }>,
   ) =>
     request<{ tasks: Task[]; importedCount: number; skippedCount: number }>(
-      `/projects/${encodeURIComponent(projectId)}/import-commits`,
+      '/project-import-commits',
       {
         method: 'POST',
-        body: JSON.stringify({ commits }),
+        body: JSON.stringify({ projectId, commits }),
       },
     ),
 };

@@ -91,15 +91,6 @@ function sendJson(res: ServerResponse, statusCode: number, payload: unknown): vo
   res.end(JSON.stringify(payload));
 }
 
-function extractParamId(req: IncomingMessage, params: Record<string, string> | undefined, segmentIndexFromEnd: number): string {
-  if (params?.id) return decodeURIComponent(params.id);
-  const urlPath = (req.url || '').split('?')[0];
-  const parts = urlPath.split('/').filter(Boolean);
-  const raw = parts[parts.length - segmentIndexFromEnd];
-  if (!raw) throw new HttpError(400, 'Missing resource id');
-  return decodeURIComponent(raw);
-}
-
 export function registerWorkspaceRoutes(
   webServer: WebServerService,
   store: WorkspaceStore,
@@ -176,7 +167,7 @@ export function registerWorkspaceRoutes(
   });
 
   // 3. 批量重排项目顺序
-  mount('PATCH', '/api/projects/reorder', async (req, res) => {
+  mount('POST', '/api/project-reorder', async (req, res) => {
     const body = await readJsonBody<{ orderedIds?: string[] }>(req);
     if (!Array.isArray(body.orderedIds)) {
       throw new HttpError(400, 'orderedIds must be an array');
@@ -199,14 +190,16 @@ export function registerWorkspaceRoutes(
   });
 
   // 4. 更新项目状态、repoPath 或名称（支持选择是否同步修改历史任务的项目名快照）
-  mount('PATCH', '/api/projects/:id', async (req, res, params) => {
-    const id = extractParamId(req, params, 1);
+  mount('POST', '/api/project-update', async (req, res) => {
     const body = await readJsonBody<{
+      id?: string;
       status?: ProjectStatus;
       repoPath?: string;
       name?: string;
       syncTaskProjectName?: boolean;
     }>(req);
+    const id = String(body.id ?? '').trim();
+    if (!id) throw new HttpError(400, 'Missing project id');
     if (body.status && !VALID_STATUSES.includes(body.status)) {
       throw new HttpError(400, 'Invalid project status');
     }
@@ -244,16 +237,12 @@ export function registerWorkspaceRoutes(
     sendJson(res, 200, result);
   });
 
-  // 4.1 软删除项目（使用独立子路径避免与 PATCH /api/projects/:id 冲突）
-  mount('POST', '/api/projects/:id/delete', async (req, res, params) => {
-    const id = extractParamId(req, params, 2);
-    const urlObj = new URL(req.url || '/', 'http://localhost');
-    const queryFlag = urlObj.searchParams.get('deleteTasks');
-    const body = await readJsonBody<{ deleteTasks?: boolean }>(req);
-    const deleteTasks =
-      typeof body.deleteTasks === 'boolean'
-        ? body.deleteTasks
-        : queryFlag === 'true' || queryFlag === '1';
+  // 4.1 软删除项目（扁平静态路径，避免与任何前缀或 :id 路由冲突）
+  mount('POST', '/api/project-delete', async (req, res) => {
+    const body = await readJsonBody<{ id?: string; deleteTasks?: boolean }>(req);
+    const id = String(body.id ?? '').trim();
+    if (!id) throw new HttpError(400, 'Missing project id');
+    const deleteTasks = body.deleteTasks === true;
 
     const { result } = await store.mutate((data) => {
       const proj = data.projects.find((p) => p.id === id && !p.archivedAt);
@@ -285,7 +274,7 @@ export function registerWorkspaceRoutes(
     });
   });
 
-  mount('PUT', '/api/categories', async (req, res) => {
+  mount('POST', '/api/categories-save', async (req, res) => {
     const body = await readJsonBody<{ categories?: TaskCategory[] }>(req);
     if (!Array.isArray(body.categories)) {
       throw new HttpError(400, 'categories must be an array');
@@ -338,14 +327,16 @@ export function registerWorkspaceRoutes(
     sendJson(res, 201, { task: result });
   });
 
-  // 6.1 更新任务（使用独立子路径避免与 DELETE /api/tasks/:id 冲突）
-  mount('POST', '/api/tasks/:id/update', async (req, res, params) => {
-    const id = extractParamId(req, params, 2);
+  // 6.1 更新任务（支持编辑备注、标题、分类）
+  mount('POST', '/api/task-update', async (req, res) => {
     const body = await readJsonBody<{
+      id?: string;
       title?: string;
       note?: string;
       category?: string;
     }>(req);
+    const id = String(body.id ?? '').trim();
+    if (!id) throw new HttpError(400, 'Missing task id');
 
     const { result } = await store.mutate((data) => {
       const task = data.tasks.find((t) => t.id === id && !t.deletedAt);
@@ -369,8 +360,10 @@ export function registerWorkspaceRoutes(
   });
 
   // 7. 标记任务完成 / 取消完成 / 软删除 / 恢复
-  mount('POST', '/api/tasks/:id/complete', async (req, res, params) => {
-    const id = extractParamId(req, params, 2);
+  mount('POST', '/api/task-complete', async (req, res) => {
+    const body = await readJsonBody<{ id?: string }>(req);
+    const id = String(body.id ?? '').trim();
+    if (!id) throw new HttpError(400, 'Missing task id');
     const { result } = await store.mutate((data) => {
       const task = data.tasks.find((t) => t.id === id && !t.deletedAt);
       if (!task) throw new HttpError(404, '任务不存在');
@@ -381,8 +374,10 @@ export function registerWorkspaceRoutes(
     sendJson(res, 200, { task: result });
   });
 
-  mount('POST', '/api/tasks/:id/reopen', async (req, res, params) => {
-    const id = extractParamId(req, params, 2);
+  mount('POST', '/api/task-reopen', async (req, res) => {
+    const body = await readJsonBody<{ id?: string }>(req);
+    const id = String(body.id ?? '').trim();
+    if (!id) throw new HttpError(400, 'Missing task id');
     const { result } = await store.mutate((data) => {
       const task = data.tasks.find((t) => t.id === id && !t.deletedAt);
       if (!task) throw new HttpError(404, '任务不存在');
@@ -393,8 +388,10 @@ export function registerWorkspaceRoutes(
     sendJson(res, 200, { task: result });
   });
 
-  mount('DELETE', '/api/tasks/:id', async (req, res, params) => {
-    const id = extractParamId(req, params, 1);
+  mount('POST', '/api/task-delete', async (req, res) => {
+    const body = await readJsonBody<{ id?: string }>(req);
+    const id = String(body.id ?? '').trim();
+    if (!id) throw new HttpError(400, 'Missing task id');
     const { result } = await store.mutate((data) => {
       const task = data.tasks.find((t) => t.id === id && !t.deletedAt);
       if (!task) throw new HttpError(404, '任务不存在');
@@ -404,8 +401,10 @@ export function registerWorkspaceRoutes(
     sendJson(res, 200, { task: result });
   });
 
-  mount('POST', '/api/tasks/:id/restore', async (req, res, params) => {
-    const id = extractParamId(req, params, 2);
+  mount('POST', '/api/task-restore', async (req, res) => {
+    const body = await readJsonBody<{ id?: string }>(req);
+    const id = String(body.id ?? '').trim();
+    if (!id) throw new HttpError(400, 'Missing task id');
     const { result } = await store.mutate((data) => {
       const task = data.tasks.find((t) => t.id === id);
       if (!task) throw new HttpError(404, '任务不存在');
@@ -416,7 +415,7 @@ export function registerWorkspaceRoutes(
   });
 
   // 8. 报告实时逐级聚合 & 报告归档管理
-  mount('GET', '/api/report', async (req, res) => {
+  mount('GET', '/api/report-generate', async (req, res) => {
     const urlObj = new URL(req.url || '/', 'http://localhost');
     const periodParam = (urlObj.searchParams.get('period') || 'day') as ReportPeriod;
     if (!VALID_PERIODS.includes(periodParam)) {
@@ -427,7 +426,7 @@ export function registerWorkspaceRoutes(
     sendJson(res, 200, { report: generated });
   });
 
-  mount('GET', '/api/reports', async (req, res) => {
+  mount('GET', '/api/report-list', async (req, res) => {
     const urlObj = new URL(req.url || '/', 'http://localhost');
     const periodParam = urlObj.searchParams.get('period');
     const data = await store.read();
@@ -437,7 +436,7 @@ export function registerWorkspaceRoutes(
     sendJson(res, 200, { reports });
   });
 
-  mount('POST', '/api/reports', async (req, res) => {
+  mount('POST', '/api/report-save', async (req, res) => {
     const body = await readJsonBody<{
       id?: string;
       period?: ReportPeriod;
@@ -506,8 +505,10 @@ export function registerWorkspaceRoutes(
     sendJson(res, 200, { report: result });
   });
 
-  mount('DELETE', '/api/reports/:id', async (req, res, params) => {
-    const id = extractParamId(req, params, 1);
+  mount('POST', '/api/report-delete', async (req, res) => {
+    const body = await readJsonBody<{ id?: string }>(req);
+    const id = String(body.id ?? '').trim();
+    if (!id) throw new HttpError(400, 'Missing report id');
     await store.mutate((data) => {
       const rec = data.reports.find((r) => r.id === id && !r.archivedAt);
       if (!rec) throw new HttpError(404, '报告归档不存在');
@@ -547,7 +548,7 @@ export function registerWorkspaceRoutes(
   });
 
   // 11. 读取本地 Git 仓库近期提交记录
-  mount('POST', '/api/git/commits', async (req, res) => {
+  mount('POST', '/api/git-commits', async (req, res) => {
     const body = await readJsonBody<{
       repoPath?: string;
       since?: string;
@@ -569,9 +570,9 @@ export function registerWorkspaceRoutes(
   });
 
   // 12. 批量导入 Git 提交为已完成任务（按 projectId + sourceCommitHash 去重）
-  mount('POST', '/api/projects/:id/import-commits', async (req, res, params) => {
-    const projectId = extractParamId(req, params, 2);
+  mount('POST', '/api/project-import-commits', async (req, res) => {
     const body = await readJsonBody<{
+      projectId?: string;
       commits?: Array<{
         hash: string;
         title: string;
@@ -580,6 +581,8 @@ export function registerWorkspaceRoutes(
         note?: string;
       }>;
     }>(req);
+    const projectId = String(body.projectId ?? '').trim();
+    if (!projectId) throw new HttpError(400, 'Missing projectId');
 
     if (!Array.isArray(body.commits)) {
       throw new HttpError(400, 'commits must be an array');
