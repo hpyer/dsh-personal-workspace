@@ -1,6 +1,10 @@
 import { execFile } from 'node:child_process';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { promisify } from 'node:util';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { readRecentGitCommits } from './git.js';
 import { generateReport } from './report.js';
 import type {
   Project,
@@ -192,10 +196,15 @@ export function registerWorkspaceRoutes(
     sendJson(res, 200, { ok: true });
   });
 
-  // 4. 更新项目状态或 repoPath
+  // 4. 更新项目状态、repoPath 或名称（支持选择是否同步修改历史任务的项目名快照）
   mount('PATCH', '/api/projects/:id', async (req, res, params) => {
     const id = extractParamId(req, params, 1);
-    const body = await readJsonBody<{ status?: ProjectStatus; repoPath?: string; name?: string }>(req);
+    const body = await readJsonBody<{
+      status?: ProjectStatus;
+      repoPath?: string;
+      name?: string;
+      syncTaskProjectName?: boolean;
+    }>(req);
     if (body.status && !VALID_STATUSES.includes(body.status)) {
       throw new HttpError(400, 'Invalid project status');
     }
@@ -208,14 +217,62 @@ export function registerWorkspaceRoutes(
         const trimmed = String(body.repoPath).trim();
         proj.repoPath = trimmed || undefined;
       }
+      let updatedTaskCount = 0;
       if (body.name !== undefined) {
         const trimmedName = String(body.name).trim();
         if (!trimmedName) throw new HttpError(400, '项目名称不能为空');
+        const oldName = proj.name;
         proj.name = trimmedName;
+        if (oldName !== trimmedName) {
+          const syncTasks = body.syncTaskProjectName !== false;
+          for (const t of data.tasks) {
+            if (t.projectId !== proj.id) continue;
+            if (syncTasks) {
+              t.projectName = trimmedName;
+              if (!t.deletedAt) updatedTaskCount += 1;
+            } else if (!t.projectName) {
+              // 保留旧名称快照，避免历史任务因未存储快照而跟随显示新名称
+              t.projectName = oldName;
+            }
+          }
+        }
       }
-      return proj;
+      return { project: proj, updatedTaskCount };
     });
-    sendJson(res, 200, { project: result });
+    sendJson(res, 200, result);
+  });
+
+  // 4.1 软删除项目（支持选择是否同步软删除历史任务，默认不删除）
+  mount('DELETE', '/api/projects/:id', async (req, res, params) => {
+    const id = extractParamId(req, params, 1);
+    const urlObj = new URL(req.url || '/', 'http://localhost');
+    const queryFlag = urlObj.searchParams.get('deleteTasks');
+    const body = await readJsonBody<{ deleteTasks?: boolean }>(req);
+    const deleteTasks =
+      typeof body.deleteTasks === 'boolean'
+        ? body.deleteTasks
+        : queryFlag === 'true' || queryFlag === '1';
+
+    const { result } = await store.mutate((data) => {
+      const proj = data.projects.find((p) => p.id === id && !p.archivedAt);
+      if (!proj) throw new HttpError(404, '项目不存在');
+      const nowIso = new Date().toISOString();
+      proj.archivedAt = nowIso;
+
+      let deletedTaskCount = 0;
+      for (const t of data.tasks) {
+        if (t.projectId !== proj.id || t.deletedAt) continue;
+        if (deleteTasks) {
+          t.deletedAt = nowIso;
+          deletedTaskCount += 1;
+        } else if (!t.projectName) {
+          // 保留原项目名称快照，使任务在「全部项目」模式下仍可展示所属项目
+          t.projectName = proj.name;
+        }
+      }
+      return { ok: true, project: proj, deletedTaskCount };
+    });
+    sendJson(res, 200, result);
   });
 
   // 5. 获取/更新任务分类列表（不影响已录入任务的分类快照）
@@ -246,10 +303,16 @@ export function registerWorkspaceRoutes(
 
   // 6. 添加任务
   mount('POST', '/api/tasks', async (req, res) => {
-    const body = await readJsonBody<{ projectId?: string; title?: string; category?: string }>(req);
+    const body = await readJsonBody<{
+      projectId?: string;
+      title?: string;
+      category?: string;
+      note?: string;
+    }>(req);
     const projectId = String(body.projectId ?? '').trim();
     const title = String(body.title ?? '').trim();
     const category = body.category ? String(body.category).trim() : undefined;
+    const note = body.note ? String(body.note).trim() : undefined;
     if (!projectId || !title) {
       throw new HttpError(400, 'projectId 和 title 不能为空');
     }
@@ -260,7 +323,9 @@ export function registerWorkspaceRoutes(
       const task: Task = {
         id: createId('task'),
         projectId,
+        projectName: proj.name,
         title,
+        note: note || undefined,
         category: category || undefined,
         done: false,
         createdAt: new Date().toISOString(),
@@ -269,6 +334,36 @@ export function registerWorkspaceRoutes(
       return task;
     });
     sendJson(res, 201, { task: result });
+  });
+
+  // 6.1 更新任务（支持编辑备注、标题、分类）
+  mount('PATCH', '/api/tasks/:id', async (req, res, params) => {
+    const id = extractParamId(req, params, 1);
+    const body = await readJsonBody<{
+      title?: string;
+      note?: string;
+      category?: string;
+    }>(req);
+
+    const { result } = await store.mutate((data) => {
+      const task = data.tasks.find((t) => t.id === id && !t.deletedAt);
+      if (!task) throw new HttpError(404, '任务不存在');
+      if (body.title !== undefined) {
+        const trimmedTitle = String(body.title).trim();
+        if (!trimmedTitle) throw new HttpError(400, '任务标题不能为空');
+        task.title = trimmedTitle;
+      }
+      if (body.note !== undefined) {
+        const trimmedNote = String(body.note).trim();
+        task.note = trimmedNote || undefined;
+      }
+      if (body.category !== undefined) {
+        const trimmedCat = String(body.category).trim();
+        task.category = trimmedCat || undefined;
+      }
+      return task;
+    });
+    sendJson(res, 200, { task: result });
   });
 
   // 7. 标记任务完成 / 取消完成 / 软删除 / 恢复
@@ -437,6 +532,152 @@ export function registerWorkspaceRoutes(
       }
     }
     sendJson(res, 200, { supported: false, path: null });
+  });
+
+  // 10. 检查拖放的本地目录信息（目录名 + 是否包含 .git 仓库）
+  mount('POST', '/api/inspect-directory', async (req, res) => {
+    const body = await readJsonBody<{ path?: string }>(req);
+    const rawPath = String(body.path ?? '').trim();
+    if (!rawPath) throw new HttpError(400, 'path 不能为空');
+
+    const expanded =
+      rawPath === '~'
+        ? os.homedir()
+        : rawPath.startsWith('~/')
+          ? path.join(os.homedir(), rawPath.slice(2))
+          : rawPath;
+    const resolved = path.resolve(expanded);
+
+    try {
+      const stat = await fs.stat(resolved);
+      if (!stat.isDirectory()) {
+        sendJson(res, 200, {
+          exists: true,
+          isDirectory: false,
+          name: path.basename(resolved),
+          path: resolved,
+          isGitRepo: false,
+        });
+        return;
+      }
+
+      const isGitRepo = await fs
+        .access(path.join(resolved, '.git'))
+        .then(() => true)
+        .catch(() => false);
+
+      sendJson(res, 200, {
+        exists: true,
+        isDirectory: true,
+        name: path.basename(resolved),
+        path: resolved,
+        isGitRepo,
+      });
+    } catch {
+      sendJson(res, 200, {
+        exists: false,
+        isDirectory: false,
+        name: path.basename(resolved),
+        path: resolved,
+        isGitRepo: false,
+      });
+    }
+  });
+
+  // 11. 读取本地 Git 仓库近期提交记录
+  mount('POST', '/api/git/commits', async (req, res) => {
+    const body = await readJsonBody<{
+      repoPath?: string;
+      since?: string;
+      until?: string;
+      onlyMine?: boolean;
+      limit?: number;
+    }>(req);
+    const repoPath = String(body.repoPath ?? '').trim();
+    if (!repoPath) throw new HttpError(400, 'repoPath 不能为空');
+
+    const result = await readRecentGitCommits({
+      repoPath,
+      since: body.since,
+      until: body.until,
+      onlyMine: body.onlyMine,
+      limit: typeof body.limit === 'number' ? body.limit : undefined,
+    });
+    sendJson(res, 200, result);
+  });
+
+  // 12. 批量导入 Git 提交为已完成任务（按 projectId + sourceCommitHash 去重）
+  mount('POST', '/api/projects/:id/import-commits', async (req, res, params) => {
+    const projectId = extractParamId(req, params, 2);
+    const body = await readJsonBody<{
+      commits?: Array<{
+        hash: string;
+        title: string;
+        committedAt: string;
+        category?: string;
+        note?: string;
+      }>;
+    }>(req);
+
+    if (!Array.isArray(body.commits)) {
+      throw new HttpError(400, 'commits must be an array');
+    }
+
+    const items = body.commits;
+    const { result } = await store.mutate((data) => {
+      const proj = data.projects.find((p) => p.id === projectId && !p.archivedAt);
+      if (!proj) throw new HttpError(404, '项目不存在');
+
+      const existingHashes = new Set(
+        data.tasks
+          .filter((t) => !t.deletedAt && t.projectId === projectId && t.sourceCommitHash)
+          .map((t) => t.sourceCommitHash!),
+      );
+
+      const created: Task[] = [];
+      let skippedCount = 0;
+
+      for (const item of items) {
+        const hash = String(item.hash ?? '').trim();
+        const title = String(item.title ?? '').trim();
+        if (!title) {
+          skippedCount += 1;
+          continue;
+        }
+        if (hash && existingHashes.has(hash)) {
+          skippedCount += 1;
+          continue;
+        }
+        const rawTime = String(item.committedAt ?? '').trim();
+        const parsedDate = rawTime ? new Date(rawTime) : new Date();
+        const isoTime = Number.isNaN(parsedDate.getTime())
+          ? new Date().toISOString()
+          : parsedDate.toISOString();
+
+        const task: Task = {
+          id: createId('task'),
+          projectId,
+          projectName: proj.name,
+          title,
+          note: item.note ? String(item.note).trim() || undefined : undefined,
+          category: item.category ? String(item.category).trim() || undefined : undefined,
+          done: true,
+          createdAt: isoTime,
+          completedAt: isoTime,
+          sourceCommitHash: hash || undefined,
+        };
+        created.push(task);
+        if (hash) existingHashes.add(hash);
+      }
+
+      if (created.length > 0) {
+        // 按时间倒序插入列表顶部
+        data.tasks.unshift(...created);
+      }
+      return { tasks: created, importedCount: created.length, skippedCount };
+    });
+
+    sendJson(res, 201, result);
   });
 
   return () => {

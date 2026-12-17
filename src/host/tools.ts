@@ -184,6 +184,7 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
         const task: Task = {
           id: createId('task'),
           projectId,
+          projectName: proj.name,
           title,
           category: category || undefined,
           done: false,

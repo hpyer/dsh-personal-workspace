@@ -28,12 +28,15 @@ export interface Project {
 export interface Task {
   id: string;
   projectId: string;
+  projectName?: string;
   title: string;
+  note?: string;
   category?: string;
   done: boolean;
   createdAt: string;
   completedAt?: string;
   deletedAt?: string;
+  sourceCommitHash?: string;
 }
 
 export interface ReportRecord {

@@ -204,7 +204,7 @@ export function generateReport(
     }
     const grouped = new Map<string, Task[]>();
     for (const t of supplementTasks) {
-      const projName = projectMap.get(t.projectId)?.name ?? '未分类项目';
+      const projName = t.projectName || projectMap.get(t.projectId)?.name || '未分类项目';
       const list = grouped.get(projName) ?? [];
       list.push(t);
       grouped.set(projName, list);
