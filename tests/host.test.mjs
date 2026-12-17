@@ -465,6 +465,114 @@ test('HTTP routes support reading git commits, deduplicated batch import, and ed
         );
       }
     }
+
+    // 6. 无 ctx.llm 时，report-optimize 返回 503 清晰提示而不影响主流程
+    const noLlmRes = await invokeRoute('POST', '/hpyer-personal-workspace/api/report-optimize', {
+      period: 'month',
+      title: '工作月报（2026-12）',
+      markdown: '# 工作月报（2026-12）\n\n- [x] 修复样式 1\n- [x] 修复样式 2\n',
+    });
+    assert.equal(noLlmRes.statusCode, 503);
+    assert.ok(noLlmRes.data.error.includes('ctx.llm'));
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Host apply integrates optional ctx.llm + ctx.agentDefaultModel for /api/report-optimize', async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'hpw-ai-test-'));
+  const dataFile = path.join(tmpDir, 'workspace.json');
+
+  try {
+    const hostMod = await import('../dist/host/index.js');
+    const routes = [];
+    let capturedLlmOptions = null;
+
+    const fakeCtx = {
+      tools: { register: () => () => {} },
+      effect(fn) {
+        fn();
+      },
+      inject(deps, fn) {
+        if (deps.includes('llm')) {
+          fn({
+            llm: {
+              async *stream(options) {
+                capturedLlmOptions = options;
+                yield { type: 'block-start', index: 0, blockType: 'text' };
+                yield { type: 'text-delta', index: 0, text: '```markdown\n# 工作月报（2026-12）\n\n' };
+                yield { type: 'text-delta', index: 0, text: '## 核心成果\n- 完成工作台交互与稳定性优化（合并 2 项）\n```' };
+                yield { type: 'finish', reason: 'stop' };
+              },
+            },
+          });
+        }
+        if (deps.includes('agentDefaultModel')) {
+          fn({
+            agentDefaultModel: {
+              currentSelection() {
+                return { provider: 'deepseek', model: 'deepseek-chat' };
+              },
+            },
+          });
+        }
+        if (deps.includes('webServer')) {
+          fn({
+            webServer: {
+              register(route) {
+                routes.push(route);
+                return () => {};
+              },
+            },
+          });
+        }
+      },
+    };
+
+    hostMod.apply(fakeCtx, { dataFile });
+
+    const optRoute = routes.find((r) => r.path === '/hpyer-personal-workspace/api/report-optimize');
+    assert.ok(optRoute);
+
+    let statusCode = 200;
+    let rawBody = '';
+    await optRoute.handler(
+      {
+        url: '/hpyer-personal-workspace/api/report-optimize',
+        body: {
+          period: 'month',
+          title: '工作月报（2026-12）',
+          markdown: '# 工作月报（2026-12）\n\n- [x] 修复样式 1\n- [x] 修复样式 2\n',
+        },
+      },
+      {
+        headersSent: false,
+        writableEnded: false,
+        setHeader() {},
+        end(chunk) {
+          rawBody = String(chunk ?? '');
+          this.writableEnded = true;
+        },
+        get statusCode() {
+          return statusCode;
+        },
+        set statusCode(code) {
+          statusCode = code;
+        },
+      },
+    );
+
+    const parsed = JSON.parse(rawBody);
+    assert.equal(statusCode, 200);
+    assert.equal(parsed.provider, 'deepseek');
+    assert.equal(parsed.model, 'deepseek-chat');
+    assert.equal(
+      parsed.markdown,
+      '# 工作月报（2026-12）\n\n## 核心成果\n- 完成工作台交互与稳定性优化（合并 2 项）\n',
+    );
+    assert.equal(capturedLlmOptions.provider, 'deepseek');
+    assert.equal(capturedLlmOptions.model, 'deepseek-chat');
+    assert.equal(capturedLlmOptions.sessionId, undefined);
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
