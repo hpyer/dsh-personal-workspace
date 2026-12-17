@@ -68,3 +68,33 @@ export function getGreeting(now: Date = new Date()): string {
   if (h < 22) return '晚上好，忙碌了一天，辛苦啦';
   return '夜色已深，收尾整理一下准备休息吧';
 }
+
+export function getPathBasename(fullPath: string): string {
+  const normalized = fullPath.replace(/[\\/]+$/, '');
+  if (!normalized) return fullPath;
+  const parts = normalized.split(/[\\/]/);
+  return parts[parts.length - 1] || normalized;
+}
+
+export async function copyTextToClipboard(text: string): Promise<void> {
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(text);
+      return;
+    } catch {
+      // fall back to execCommand
+    }
+  }
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.style.position = 'fixed';
+  textarea.style.left = '-9999px';
+  textarea.style.opacity = '0';
+  document.body.appendChild(textarea);
+  textarea.select();
+  const ok = document.execCommand('copy');
+  document.body.removeChild(textarea);
+  if (!ok) {
+    throw new Error('复制失败，请手动复制');
+  }
+}

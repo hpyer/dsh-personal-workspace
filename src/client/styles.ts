@@ -452,9 +452,10 @@ const CSS_TEXT = `
   overflow: hidden;
 }
 
-.hpw-panel-header { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.hpw-panel-title-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.hpw-panel-title { margin: 0; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hpw-panel-header { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; min-width: 0; }
+.hpw-panel-title-group { flex: 1 1 auto; display: flex; align-items: center; gap: 6px; min-width: 0; }
+.hpw-panel-title { margin: 0; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.hpw-panel-actions { flex: 0 1 auto; display: flex; align-items: center; gap: 6px; min-width: 0; }
 
 .hpw-panel-scroll {
   flex: 1;
@@ -467,13 +468,49 @@ const CSS_TEXT = `
   gap: 14px;
 }
 
-.hpw-repo-chip {
-  display: inline-flex; align-items: center; gap: 5px; height: 27px; padding: 0 9px; border-radius: 7px;
-  border: 1px dashed var(--hpw-border-strong); background: var(--hpw-bg-hover); color: var(--hpw-text-secondary);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 11px; cursor: pointer; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+.hpw-repo-chip-group {
+  display: inline-flex;
+  align-items: center;
+  height: 27px;
+  border-radius: 7px;
+  border: 1px dashed var(--hpw-border-strong);
+  background: var(--hpw-bg-hover);
+  min-width: 0;
+  max-width: 210px;
+  flex: 0 1 auto;
+  overflow: hidden;
+  transition: border-color 0.14s ease, border-style 0.14s ease, background 0.14s ease;
 }
-.hpw-repo-chip:hover { border-style: solid; border-color: var(--hpw-brand-primary); color: var(--hpw-text-primary); }
+.hpw-repo-chip-group:hover {
+  border-style: solid;
+  border-color: var(--hpw-brand-primary);
+}
+.hpw-repo-chip {
+  display: inline-flex; align-items: center; gap: 5px; height: 100%; padding: 0 8px;
+  border: none; background: transparent; color: var(--hpw-text-secondary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px; cursor: pointer; min-width: 0; flex: 1 1 auto; overflow: hidden;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.hpw-repo-chip-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hpw-repo-chip:hover { background: var(--hpw-bg-card-hover); color: var(--hpw-text-primary); }
+.hpw-repo-divider {
+  width: 1px;
+  height: 14px;
+  background: var(--hpw-border-primary);
+  flex-shrink: 0;
+}
+.hpw-repo-copy-btn {
+  width: 26px; height: 100%; padding: 0;
+  border: none; background: transparent;
+  color: var(--hpw-text-tertiary); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.hpw-repo-copy-btn:hover {
+  background: var(--hpw-bg-card-hover);
+  color: var(--hpw-brand-hover);
+}
 
 .hpw-quick-add-box {
   flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px;

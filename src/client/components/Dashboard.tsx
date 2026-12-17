@@ -13,9 +13,11 @@ import type {
   WorkspaceState,
 } from '../types';
 import {
+  copyTextToClipboard,
   formatHHMM,
   formatYMD,
   getGreeting,
+  getPathBasename,
   getStartOfWeek,
   isSameDay,
   isTodayIso,
@@ -1421,7 +1423,21 @@ export const Dashboard: React.FC = () => {
                 data-tip="通过系统目录选择器选择本地目录，自动识别 README 标题与 Git 仓库"
                 onClick={() => void handleNewProjectFromLocalDir()}
               >
-                📂 从目录新建
+                <svg
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
+                  <path d="M12 10v6" />
+                  <path d="M9 13h6" />
+                </svg>
+                <span>从目录新建</span>
               </button>
             </div>
             <div className="hpw-section-right">
@@ -1632,7 +1648,7 @@ export const Dashboard: React.FC = () => {
                       <button
                         type="button"
                         className="hpw-btn hpw-btn-icon hpw-btn-ghost"
-                        style={{ width: 24, height: 24, fontSize: 12 }}
+                        style={{ width: 24, height: 24, fontSize: 12, flexShrink: 0 }}
                         data-tip="修改项目名称"
                         onClick={() => startInlineRename(selectedProj)}
                       >
@@ -1671,49 +1687,97 @@ export const Dashboard: React.FC = () => {
                     }}
                   />
                 ) : (
-                  <span style={{ fontSize: 11.5, color: 'var(--hpw-text-tertiary)' }}>
+                  <span style={{ fontSize: 11.5, color: 'var(--hpw-text-tertiary)', whiteSpace: 'nowrap', flexShrink: 0 }}>
                     {data.projects.length} 个项目
                   </span>
                 )}
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <div className="hpw-panel-actions">
                 {selectedProj ? (
-                  <button
-                    type="button"
-                    className="hpw-repo-chip"
-                    data-tip={
-                      selectedProj.repoPath
-                        ? `当前绑定：${selectedProj.repoPath}（点击重新选择系统目录）`
-                        : '点击调用系统目录选择器绑定 Git 仓库'
-                    }
-                    onClick={async () => {
-                      const picked = await pickSystemDirectory();
-                      if (!picked) return;
-                      const { project } = await api.updateProject(selectedProj.id, {
-                        repoPath: picked,
-                      });
-                      setData((prev) => ({
-                        ...prev,
-                        projects: prev.projects.map((p) =>
-                          p.id === project.id ? project : p,
-                        ),
-                      }));
-                      showToast(`已绑定仓库目录：${picked}`);
-                      void probeAndPromptGitImport(project);
-                    }}
-                  >
-                    <span>📂</span>
-                    <span>
-                      {selectedProj.repoPath
-                        ? selectedProj.repoPath
-                        : '选择仓库目录'}
-                    </span>
-                  </button>
+                  <div className="hpw-repo-chip-group">
+                    <button
+                      type="button"
+                      className="hpw-repo-chip"
+                      data-tip={
+                        selectedProj.repoPath
+                          ? `当前绑定：${selectedProj.repoPath}（点击重新选择系统目录）`
+                          : '点击调用系统目录选择器绑定 Git 仓库'
+                      }
+                      onClick={async () => {
+                        const picked = await pickSystemDirectory();
+                        if (!picked) return;
+                        const { project } = await api.updateProject(selectedProj.id, {
+                          repoPath: picked,
+                        });
+                        setData((prev) => ({
+                          ...prev,
+                          projects: prev.projects.map((p) =>
+                            p.id === project.id ? project : p,
+                          ),
+                        }));
+                        showToast(`已绑定仓库目录：${picked}`);
+                        void probeAndPromptGitImport(project);
+                      }}
+                    >
+                      <svg
+                        width="13"
+                        height="13"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        style={{ flexShrink: 0, opacity: 0.85 }}
+                      >
+                        <path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z" />
+                      </svg>
+                      <span className="hpw-repo-chip-text">
+                        {selectedProj.repoPath
+                          ? getPathBasename(selectedProj.repoPath)
+                          : '选择仓库目录'}
+                      </span>
+                    </button>
+                    {selectedProj.repoPath ? (
+                      <>
+                        <span className="hpw-repo-divider" />
+                        <button
+                          type="button"
+                          className="hpw-repo-copy-btn"
+                          data-tip="复制完整仓库路径"
+                          onClick={() => {
+                            void copyTextToClipboard(selectedProj.repoPath!).then(
+                              () => showToast('已复制仓库路径'),
+                              (err) =>
+                                showToast(
+                                  err instanceof Error ? err.message : '复制路径失败',
+                                ),
+                            );
+                          }}
+                        >
+                          <svg
+                            width="12"
+                            height="12"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                          >
+                            <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                          </svg>
+                        </button>
+                      </>
+                    ) : null}
+                  </div>
                 ) : null}
                 <button
                   type="button"
                   className="hpw-btn hpw-btn-sm"
+                  style={{ flexShrink: 0 }}
                   data-tip="自定义增删改任务分类与配色"
                   onClick={() => setShowCatModal(true)}
                 >
@@ -1723,7 +1787,7 @@ export const Dashboard: React.FC = () => {
                   <button
                     type="button"
                     className="hpw-btn hpw-btn-icon hpw-btn-danger-ghost"
-                    style={{ width: 26, height: 26, fontSize: 13 }}
+                    style={{ width: 26, height: 26, fontSize: 13, flexShrink: 0 }}
                     data-tip="删除当前项目"
                     onClick={() => setDeletingProject(selectedProj)}
                   >
