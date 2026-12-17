@@ -614,13 +614,12 @@
       gap: 8px;
     }
 
-    /* Bento 卡片基础 */
+    /* Bento 卡片基础（不设置 backdrop-filter，避免为内部 position: fixed 浮层创建新包含块） */
     .hpw-card {
       background: var(--dsw-alias-bg-card);
       border: 1px solid var(--dsw-alias-border-primary);
       border-radius: 13px;
       box-shadow: var(--dsw-alias-shadow-sm);
-      backdrop-filter: blur(12px);
       transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
     }
 

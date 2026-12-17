@@ -67,6 +67,10 @@ export const ColorPickerTrigger: React.FC<ColorTriggerProps> = ({
         data-tip={tip}
         onClick={(e) => {
           e.stopPropagation();
+          if (!open && triggerRef.current) {
+            const rect = triggerRef.current.getBoundingClientRect();
+            setPos({ top: rect.bottom + 6, left: rect.left });
+          }
           setOpen((v) => !v);
         }}
       >

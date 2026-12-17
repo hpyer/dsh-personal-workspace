@@ -249,13 +249,12 @@ const CSS_TEXT = `
 .hpw-hero-date { font-size: 12.5px; font-weight: 500; color: var(--hpw-text-secondary); }
 .hpw-hero-actions { display: flex; align-items: center; gap: 8px; }
 
-/* 卡片 */
+/* 卡片（不设置 backdrop-filter，避免为内部 position: fixed 浮层创建新包含块导致定位错位） */
 .hpw-card {
   background: var(--hpw-bg-card);
   border: 1px solid var(--hpw-border-primary);
   border-radius: 13px;
   box-shadow: var(--hpw-shadow-sm);
-  backdrop-filter: blur(12px);
   transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
 }
 

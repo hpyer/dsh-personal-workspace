@@ -106,7 +106,17 @@ export const HpwSelect: React.FC<HpwSelectProps> = ({
         type="button"
         className={`hpw-select-trigger ${variantClass} ${extraClass} ${open ? 'is-open' : ''}`}
         data-tip={tip}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => {
+          if (!open && triggerRef.current) {
+            const rect = triggerRef.current.getBoundingClientRect();
+            setPos({
+              top: rect.bottom + 6,
+              left: rect.left,
+              minWidth: Math.max(138, rect.width),
+            });
+          }
+          setOpen((prev) => !prev);
+        }}
       >
         <span className="hpw-select-label">
           {current.dotColor ? (
