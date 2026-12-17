@@ -324,8 +324,9 @@ const CSS_TEXT = `
 .hpw-bars { display: flex; align-items: flex-end; gap: 6px; height: 48px; }
 .hpw-bar-col { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; cursor: default; }
 .hpw-bar-track { width: 100%; flex: 1; display: flex; align-items: flex-end; background: var(--hpw-bg-hover); border-radius: 4px; overflow: hidden; }
-.hpw-bar-fill { width: 100%; border-radius: 4px; background: rgba(148, 163, 184, 0.35); min-height: 4px; transition: height 0.28s ease; }
+.hpw-bar-fill { width: 100%; border-radius: 4px; background: rgba(148, 163, 184, 0.38); transition: height 0.28s ease, opacity 0.2s ease; }
 .hpw-bar-col.is-today .hpw-bar-fill { background: linear-gradient(180deg, var(--hpw-brand-secondary), var(--hpw-brand-primary)); }
+.hpw-bar-fill.is-zero { height: 2px !important; opacity: 0.25; border-radius: 2px; }
 .hpw-bar-day { font-size: 10px; color: var(--hpw-text-tertiary); }
 .hpw-bar-col.is-today .hpw-bar-day { color: var(--hpw-brand-secondary); font-weight: 700; }
 

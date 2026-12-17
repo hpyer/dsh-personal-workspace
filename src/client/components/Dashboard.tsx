@@ -1305,10 +1305,14 @@ export const Dashboard: React.FC = () => {
                 >
                   <div className="hpw-bar-track">
                     <div
-                      className="hpw-bar-fill"
-                      style={{
-                        height: `${Math.max(12, Math.round((d.count / max7) * 100))}%`,
-                      }}
+                      className={`hpw-bar-fill ${d.count === 0 ? 'is-zero' : ''}`}
+                      style={
+                        d.count === 0
+                          ? undefined
+                          : {
+                              height: `${Math.max(18, Math.round((d.count / max7) * 100))}%`,
+                            }
+                      }
                     />
                   </div>
                   <span className="hpw-bar-day">{d.label}</span>
