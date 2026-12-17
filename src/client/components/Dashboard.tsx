@@ -1392,7 +1392,7 @@ export const Dashboard: React.FC = () => {
                   data-tip="查看全部项目的任务"
                   onClick={() => setSelectedProjectId('ALL')}
                 >
-                  全部项目 ({totalTodo})
+                  全部项目 ({data.projects.length})
                 </button>
                 {doneProjects.length > 0 ? (
                   <button
