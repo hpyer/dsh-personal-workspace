@@ -1,7 +1,7 @@
 {
-  "plugin": {
-    "name": "我的工作台",
-    "description": "面向个人日常办公的项目管理、任务跟踪与周期报告（日报/周报/月报逐级聚合）看板插件。"
+  "meta": {
+    "title": "dsh-personal-workspace",
+    "description": "面向个人日常办公的 Bento 看板：支持项目管理、任务分类跟踪与日报/周报/月报逐级聚合归档。"
   },
   "sidebar": {
     "title": "我的工作台"

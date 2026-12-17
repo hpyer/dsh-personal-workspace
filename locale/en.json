@@ -1,7 +1,7 @@
 {
-  "plugin": {
-    "name": "Personal Workspace",
-    "description": "Personal Bento Dashboard for project tracking, task management, and hierarchical Markdown report roll-up."
+  "meta": {
+    "title": "dsh-personal-workspace",
+    "description": "Personal Bento Dashboard for project tracking, task categories, and hierarchical Markdown report roll-up."
   },
   "sidebar": {
     "title": "Personal Workspace"
