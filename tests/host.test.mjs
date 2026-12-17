@@ -59,12 +59,13 @@ test('Host apply registers 5 hpyer_pw_* tools and persists safely with backups',
       'hpyer_pw_list_projects',
     ]);
 
-    // 1. 创建项目
-    const projRes = await registeredTools.get('hpyer_pw_create_project').execute({
-      name: '测试项目 A',
-      repoPath: '~/dev/test-a',
-    });
+    // 1. 创建项目并验证 output.render 返回 ContentBlock[]
+    const projArgs = { name: '测试项目 A', repoPath: '~/dev/test-a' };
+    const projRes = await registeredTools.get('hpyer_pw_create_project').execute(projArgs);
     assert.equal(projRes.project.name, '测试项目 A');
+    const projBlocks = registeredTools.get('hpyer_pw_create_project').output.render(projArgs, projRes);
+    assert.ok(Array.isArray(projBlocks) && projBlocks[0]?.type === 'text');
+    assert.ok(projBlocks[0].text.includes('测试项目 A'));
 
     // 2. 并发写入多条任务（验证串行写队列不丢失）
     const added = await Promise.all([
@@ -80,10 +81,26 @@ test('Host apply registers 5 hpyer_pw_* tools and persists safely with backups',
       }),
     ]);
 
+    // 2.1 查询项目及待办任务列表（验证 includeTasks: true 可拿到 taskId）
+    const listRes = await registeredTools.get('hpyer_pw_list_projects').execute({
+      includeTasks: true,
+    });
+    assert.equal(listRes.total, 1);
+    assert.equal(listRes.projects[0].todoTasks.length, 2);
+    const listBlocks = registeredTools
+      .get('hpyer_pw_list_projects')
+      .output.render({ includeTasks: true }, listRes);
+    assert.ok(Array.isArray(listBlocks) && listBlocks[0]?.type === 'text');
+    assert.ok(listBlocks[0].text.includes('taskId:'));
+
     // 3. 完成任务 1
-    await registeredTools.get('hpyer_pw_complete_task').execute({
+    const compRes = await registeredTools.get('hpyer_pw_complete_task').execute({
       taskId: added[0].task.id,
     });
+    const compBlocks = registeredTools
+      .get('hpyer_pw_complete_task')
+      .output.render({ taskId: added[0].task.id }, compRes);
+    assert.ok(Array.isArray(compBlocks) && compBlocks[0]?.type === 'text');
 
     // 4. 生成并归档今日日报（验证不含任务后置时间）
     const dayReport = await registeredTools.get('hpyer_pw_generate_report').execute({
@@ -93,6 +110,10 @@ test('Host apply registers 5 hpyer_pw_* tools and persists safely with backups',
     assert.ok(dayReport.markdown.includes('- [x] [迭代开发] 任务 1\n'));
     assert.equal(/- \[x\] \[迭代开发\] 任务 1 \(\d{2}:\d{2}\)/.test(dayReport.markdown), false);
     assert.ok(dayReport.archivedReportId);
+    const repBlocks = registeredTools
+      .get('hpyer_pw_generate_report')
+      .output.render({ period: 'day', saveArchive: true }, dayReport);
+    assert.ok(Array.isArray(repBlocks) && repBlocks[0]?.type === 'text');
 
     // 5. 完成任务 2 后聚合周报（验证引用日报 + 补漏任务 2 且不重复任务 1）
     await registeredTools.get('hpyer_pw_complete_task').execute({
