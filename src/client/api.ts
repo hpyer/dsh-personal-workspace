@@ -1,5 +1,7 @@
 import type {
+  DirectoryInspectResult,
   GeneratedReport,
+  GitCommitsResponse,
   Project,
   ProjectStatus,
   ReportPeriod,
@@ -38,12 +40,29 @@ export const api = {
 
   updateProject: (
     id: string,
-    payload: { status?: ProjectStatus; repoPath?: string; name?: string },
+    payload: {
+      status?: ProjectStatus;
+      repoPath?: string;
+      name?: string;
+      syncTaskProjectName?: boolean;
+    },
   ) =>
-    request<{ project: Project }>(`/projects/${encodeURIComponent(id)}`, {
-      method: 'PATCH',
-      body: JSON.stringify(payload),
-    }),
+    request<{ project: Project; updatedTaskCount?: number }>(
+      `/projects/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    ),
+
+  deleteProject: (id: string, deleteTasks = false) =>
+    request<{ ok: boolean; project: Project; deletedTaskCount: number }>(
+      `/projects/${encodeURIComponent(id)}?deleteTasks=${deleteTasks ? 'true' : 'false'}`,
+      {
+        method: 'DELETE',
+        body: JSON.stringify({ deleteTasks }),
+      },
+    ),
 
   reorderProjects: (orderedIds: string[]) =>
     request<{ ok: boolean }>('/projects/reorder', {
@@ -57,9 +76,18 @@ export const api = {
       body: JSON.stringify({ categories }),
     }),
 
-  addTask: (payload: { projectId: string; title: string; category?: string }) =>
+  addTask: (payload: { projectId: string; title: string; category?: string; note?: string }) =>
     request<{ task: Task }>('/tasks', {
       method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateTask: (
+    id: string,
+    payload: { title?: string; note?: string; category?: string },
+  ) =>
+    request<{ task: Task }>(`/tasks/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
       body: JSON.stringify(payload),
     }),
 
@@ -113,5 +141,41 @@ export const api = {
     request<{ supported: boolean; cancelled?: boolean; path: string | null }>(
       '/pick-directory',
       { method: 'POST' },
+    ),
+
+  inspectDirectory: (dirPath: string) =>
+    request<DirectoryInspectResult>('/inspect-directory', {
+      method: 'POST',
+      body: JSON.stringify({ path: dirPath }),
+    }),
+
+  getGitCommits: (payload: {
+    repoPath: string;
+    since?: string;
+    until?: string;
+    onlyMine?: boolean;
+    limit?: number;
+  }) =>
+    request<GitCommitsResponse>('/git/commits', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  importGitCommits: (
+    projectId: string,
+    commits: Array<{
+      hash: string;
+      title: string;
+      committedAt: string;
+      category?: string;
+      note?: string;
+    }>,
+  ) =>
+    request<{ tasks: Task[]; importedCount: number; skippedCount: number }>(
+      `/projects/${encodeURIComponent(projectId)}/import-commits`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ commits }),
+      },
     ),
 };

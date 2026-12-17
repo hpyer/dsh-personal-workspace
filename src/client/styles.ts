@@ -222,6 +222,32 @@ const CSS_TEXT = `
   color: var(--hpw-text-primary);
 }
 
+.hpw-btn-danger {
+  border: 1px solid transparent;
+  background: var(--hpw-danger);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.hpw-btn-danger:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--hpw-danger);
+  color: #ffffff;
+  filter: brightness(1.08);
+}
+
+.hpw-btn-danger-ghost {
+  border-color: transparent;
+  background: transparent;
+  color: var(--hpw-text-tertiary);
+}
+
+.hpw-btn-danger-ghost:hover:not(:disabled) {
+  border-color: transparent;
+  background: var(--hpw-danger-soft);
+  color: var(--hpw-danger);
+}
+
 .hpw-btn-sm { height: 26px; padding: 0 10px; font-size: 12px; border-radius: 7px; }
 .hpw-btn-icon { width: 28px; height: 28px; padding: 0; }
 
@@ -613,6 +639,401 @@ const CSS_TEXT = `
 }
 .hpw-swatch-custom input[type="color"] { position: absolute; inset: -6px; opacity: 0; cursor: pointer; width: 34px; height: 34px; }
 .hpw-notice-box { padding: 8px 11px; border-radius: 8px; background: var(--hpw-brand-soft); border: 1px solid rgba(99, 102, 241, 0.24); font-size: 11.5px; color: var(--hpw-text-secondary); line-height: 1.5; }
+
+/* 确认弹窗高亮提示与开关按钮 */
+.hpw-highlight-box {
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(251, 191, 36, 0.34);
+  background: var(--hpw-warning-soft);
+  color: var(--hpw-text-primary);
+  font-size: 12.5px;
+  line-height: 1.55;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.hpw-highlight-box.is-danger {
+  border-color: rgba(248, 113, 113, 0.36);
+  background: var(--hpw-danger-soft);
+}
+.hpw-highlight-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--hpw-warning);
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.hpw-highlight-box.is-danger .hpw-highlight-num {
+  background: var(--hpw-danger);
+  color: #ffffff;
+}
+
+.hpw-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--hpw-border-primary);
+  background: var(--hpw-bg-primary);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.hpw-switch-row:hover {
+  border-color: var(--hpw-border-strong);
+}
+.hpw-switch-row.is-disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.hpw-switch-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.hpw-switch-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--hpw-text-primary);
+}
+.hpw-switch-desc {
+  font-size: 11.5px;
+  color: var(--hpw-text-tertiary);
+  line-height: 1.45;
+}
+.hpw-switch {
+  position: relative;
+  width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid var(--hpw-border-strong);
+  background: var(--hpw-bg-hover);
+  padding: 0;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+.hpw-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--hpw-text-secondary);
+  transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), background 0.18s ease;
+}
+.hpw-switch.is-on {
+  border-color: var(--hpw-brand-primary);
+  background: var(--hpw-brand-primary);
+}
+.hpw-switch.is-on::after {
+  transform: translateX(16px);
+  background: #ffffff;
+}
+.hpw-switch.is-on.is-danger {
+  border-color: var(--hpw-danger);
+  background: var(--hpw-danger);
+}
+.hpw-switch:disabled {
+  cursor: not-allowed;
+}
+
+/* 项目标题行内编辑 */
+.hpw-inline-edit-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.hpw-inline-edit-input {
+  height: 27px;
+  min-width: 150px;
+  max-width: 240px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--hpw-brand-primary);
+  background: var(--hpw-bg-primary);
+  color: var(--hpw-text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  outline: none;
+  box-shadow: 0 0 0 2px var(--hpw-brand-soft);
+}
+
+/* 外部目录拖放遮罩层 */
+.hpw-drop-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  background: var(--hpw-overlay);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  pointer-events: none;
+  animation: hpwFadeIn 0.12s ease;
+}
+.hpw-drop-card {
+  padding: 26px 38px;
+  border-radius: 16px;
+  border: 2px dashed var(--hpw-brand-primary);
+  background: var(--hpw-bg-elevated);
+  box-shadow: var(--hpw-shadow-md), var(--hpw-glow);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+}
+.hpw-drop-icon { font-size: 32px; line-height: 1; }
+.hpw-drop-title { font-size: 15.5px; font-weight: 700; color: var(--hpw-text-primary); }
+.hpw-drop-sub { font-size: 12.5px; color: var(--hpw-text-secondary); }
+
+/* 任务行备注按钮与行内备注编辑 */
+.hpw-task-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.hpw-task-note-btn {
+  opacity: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--hpw-text-tertiary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  transition: opacity 0.14s ease, background 0.14s ease, color 0.14s ease;
+}
+.hpw-task-item:hover .hpw-task-note-btn,
+.hpw-task-note-btn.has-note {
+  opacity: 1;
+}
+.hpw-task-note-btn.has-note {
+  color: var(--hpw-brand-hover);
+  background: var(--hpw-brand-soft);
+}
+.hpw-task-note-btn:hover {
+  background: var(--hpw-brand-soft);
+  color: var(--hpw-brand-hover);
+}
+.hpw-task-note-preview {
+  margin: -2px 0 2px 28px;
+  padding: 5px 9px;
+  border-radius: 7px;
+  background: var(--hpw-bg-primary);
+  border-left: 2px solid var(--hpw-brand-primary);
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: var(--hpw-text-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+.hpw-task-note-preview:hover {
+  background: var(--hpw-bg-hover);
+}
+.hpw-task-note-editor {
+  margin: 4px 0 4px 28px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--hpw-brand-primary);
+  background: var(--hpw-bg-primary);
+  box-shadow: 0 0 0 2px var(--hpw-brand-soft);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: hpwFadeIn 0.12s ease;
+}
+.hpw-task-note-textarea {
+  width: 100%;
+  min-height: 62px;
+  max-height: 180px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--hpw-border-primary);
+  background: var(--hpw-bg-secondary);
+  color: var(--hpw-text-primary);
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.55;
+  resize: vertical;
+  outline: none;
+}
+.hpw-task-note-textarea:focus {
+  border-color: var(--hpw-brand-primary);
+}
+.hpw-task-note-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Git 提交导入确认弹窗 */
+.hpw-modal-lg {
+  max-width: 620px;
+}
+.hpw-git-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: var(--hpw-bg-primary);
+  border: 1px solid var(--hpw-border-primary);
+}
+.hpw-git-presets {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.hpw-git-date-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--hpw-text-secondary);
+}
+.hpw-git-date-input {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--hpw-border-primary);
+  background: var(--hpw-bg-card);
+  color: var(--hpw-text-primary);
+  font-size: 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  outline: none;
+}
+.hpw-git-date-input:focus {
+  border-color: var(--hpw-brand-primary);
+}
+.hpw-git-options-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--hpw-text-secondary);
+}
+.hpw-git-toggle-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  user-select: none;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--hpw-border-primary);
+  background: var(--hpw-bg-primary);
+  color: var(--hpw-text-secondary);
+  font-size: 12px;
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+.hpw-git-toggle-chip:hover {
+  border-color: var(--hpw-border-strong);
+  color: var(--hpw-text-primary);
+}
+.hpw-git-toggle-chip.is-active {
+  border-color: var(--hpw-brand-primary);
+  background: var(--hpw-brand-soft);
+  color: var(--hpw-brand-hover);
+  font-weight: 600;
+}
+.hpw-git-commit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 310px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+.hpw-git-commit-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--hpw-border-primary);
+  background: var(--hpw-bg-hover);
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.hpw-git-commit-item:hover:not(.is-imported) {
+  border-color: var(--hpw-border-strong);
+  background: var(--hpw-bg-card-hover);
+}
+.hpw-git-commit-item.is-selected {
+  border-color: rgba(99, 102, 241, 0.42);
+  background: var(--hpw-brand-soft);
+}
+.hpw-git-commit-item.is-imported {
+  opacity: 0.52;
+}
+.hpw-git-commit-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.hpw-git-commit-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--hpw-text-primary);
+  line-height: 1.4;
+  word-break: break-word;
+}
+.hpw-git-commit-note {
+  font-size: 11.5px;
+  color: var(--hpw-text-secondary);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  padding: 4px 7px;
+  border-radius: 6px;
+  background: var(--hpw-bg-primary);
+  border-left: 2px solid var(--hpw-border-strong);
+}
+.hpw-git-commit-meta {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: var(--hpw-text-tertiary);
+}
+.hpw-git-hash {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--hpw-bg-primary);
+  border: 1px solid var(--hpw-border-subtle);
+}
 
 /* 报告抽屉 */
 .hpw-drawer-backdrop {

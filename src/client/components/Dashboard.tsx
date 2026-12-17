@@ -3,6 +3,7 @@ import { api } from '../api';
 import { ensureStylesInjected } from '../styles';
 import type {
   GeneratedReport,
+  GitCommitItem,
   Project,
   ProjectStatus,
   ReportPeriod,
@@ -21,8 +22,14 @@ import {
   PERIOD_LABELS,
   STATUS_COLOR_MAP,
 } from '../utils';
+import { GitCommitImportModal } from './GitCommitImportModal';
 import { HpwSelect } from './HpwSelect';
-import { CategoryModal, NewProjectModal } from './Modals';
+import {
+  CategoryModal,
+  DeleteProjectModal,
+  NewProjectModal,
+  RenameProjectConfirmModal,
+} from './Modals';
 import { ReportDrawer } from './ReportDrawer';
 
 const THEME_STORAGE_KEY = 'hpw-theme-mode';
@@ -72,11 +79,38 @@ export const Dashboard: React.FC = () => {
 
   // 弹窗与抽屉状态
   const [showNewProjModal, setShowNewProjModal] = useState(false);
+  const [newProjPreset, setNewProjPreset] = useState<{
+    name?: string;
+    repoPath?: string;
+    dropNotice?: string;
+  } | null>(null);
   const [showCatModal, setShowCatModal] = useState(false);
+  const [renamingProjId, setRenamingProjId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState('');
+  const renameInputRef = useRef<HTMLInputElement | null>(null);
+  const [pendingRename, setPendingRename] = useState<{
+    project: Project;
+    newName: string;
+    taskCount: number;
+  } | null>(null);
+  const [deletingProject, setDeletingProject] = useState<Project | null>(null);
+  const [gitImportTarget, setGitImportTarget] = useState<{
+    project: Project;
+    initialCommits?: GitCommitItem[];
+    initialAuthor?: string;
+  } | null>(null);
+  const [editingNoteTaskId, setEditingNoteTaskId] = useState<string | null>(null);
+  const [noteDraft, setNoteDraft] = useState('');
+  const [savingNote, setSavingNote] = useState(false);
+  const noteTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerPeriod, setDrawerPeriod] = useState<ReportPeriod>('day');
   const [viewingRecord, setViewingRecord] = useState<ReportRecord | null>(null);
   const [generatedReport, setGeneratedReport] = useState<GeneratedReport | null>(null);
+
+  // 外部目录拖放状态
+  const externalDragDepthRef = useRef(0);
+  const [isExternalDragging, setIsExternalDragging] = useState(false);
 
   // 动效与交互状态
   const [animNewProjId, setAnimNewProjId] = useState<string | null>(null);
@@ -229,6 +263,242 @@ export const Dashboard: React.FC = () => {
     }
   }, [sortedProjects, quickProjectId, selectedProjectId]);
 
+  useEffect(() => {
+    setRenamingProjId(null);
+    setRenameDraft('');
+  }, [selectedProjectId]);
+
+  const openNewProjectModal = useCallback(
+    (preset?: { name?: string; repoPath?: string; dropNotice?: string }) => {
+      setNewProjPreset(preset ?? null);
+      setShowNewProjModal(true);
+    },
+    [],
+  );
+
+  const startInlineRename = useCallback((proj: Project) => {
+    setRenamingProjId(proj.id);
+    setRenameDraft(proj.name);
+    window.setTimeout(() => {
+      renameInputRef.current?.focus();
+      renameInputRef.current?.select();
+    }, 0);
+  }, []);
+
+  const executeRenameProject = useCallback(
+    async (project: Project, newName: string, syncTaskProjectName: boolean) => {
+      const { project: updated } = await api.updateProject(project.id, {
+        name: newName,
+        syncTaskProjectName,
+      });
+      setData((prev) => ({
+        ...prev,
+        projects: prev.projects.map((p) => (p.id === updated.id ? updated : p)),
+        tasks: prev.tasks.map((t) => {
+          if (t.projectId !== project.id) return t;
+          if (syncTaskProjectName) {
+            return { ...t, projectName: updated.name };
+          }
+          return { ...t, projectName: t.projectName || project.name };
+        }),
+      }));
+      showToast(
+        syncTaskProjectName
+          ? `已修改项目名称为「${updated.name}」`
+          : `已修改项目名称为「${updated.name}」（历史任务保留原名称）`,
+      );
+    },
+    [showToast],
+  );
+
+  const handleSubmitInlineRename = useCallback(
+    async (project: Project) => {
+      const trimmed = renameDraft.trim();
+      if (!trimmed) {
+        showToast('项目名称不能为空');
+        return;
+      }
+      setRenamingProjId(null);
+      if (trimmed === project.name) return;
+
+      const taskCount = data.tasks.filter((t) => t.projectId === project.id).length;
+      if (taskCount > 0) {
+        setPendingRename({ project, newName: trimmed, taskCount });
+        return;
+      }
+
+      try {
+        await executeRenameProject(project, trimmed, true);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : '修改项目名称失败');
+      }
+    },
+    [renameDraft, data.tasks, executeRenameProject, showToast],
+  );
+
+  const handleConfirmDeleteProject = useCallback(
+    async (project: Project, deleteTasks: boolean) => {
+      try {
+        const res = await api.deleteProject(project.id, deleteTasks);
+        setData((prev) => ({
+          ...prev,
+          projects: prev.projects.filter((p) => p.id !== project.id),
+          tasks: deleteTasks
+            ? prev.tasks.filter((t) => t.projectId !== project.id)
+            : prev.tasks.map((t) =>
+                t.projectId === project.id
+                  ? { ...t, projectName: t.projectName || project.name }
+                  : t,
+              ),
+        }));
+        setSelectedProjectId('ALL');
+        triggerKpiBump();
+        showToast(
+          deleteTasks && res.deletedTaskCount > 0
+            ? `已删除项目「${project.name}」及 ${res.deletedTaskCount} 条历史任务`
+            : `已删除项目「${project.name}」`,
+        );
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : '删除项目失败');
+      }
+    },
+    [showToast, triggerKpiBump],
+  );
+
+  const isExternalFileDrag = useCallback(
+    (e: React.DragEvent) => {
+      if (draggingProjId) return false;
+      const types = Array.from(e.dataTransfer?.types ?? []);
+      return types.includes('Files') || types.includes('text/uri-list');
+    },
+    [draggingProjId],
+  );
+
+  const handleExternalDrop = useCallback(
+    async (dt: DataTransfer) => {
+      // 1. 优先尝试提取本地文件系统绝对路径（Electron / 桌面 Webview / file:// URI）
+      let fsPath: string | null = null;
+      const files = Array.from(dt.files ?? []);
+      if (files.length > 0) {
+        const first = files[0] as File & { path?: string };
+        if (typeof first.path === 'string' && first.path.trim()) {
+          fsPath = first.path.trim();
+        } else {
+          const webUtils = (
+            window as Window & {
+              electron?: { webUtils?: { getPathForFile?: (f: File) => string } };
+            }
+          ).electron?.webUtils;
+          if (typeof webUtils?.getPathForFile === 'function') {
+            try {
+              const p = webUtils.getPathForFile(first);
+              if (p && p.trim()) fsPath = p.trim();
+            } catch {
+              // ignore
+            }
+          }
+        }
+      }
+
+      if (!fsPath) {
+        const uriList = dt.getData('text/uri-list') || '';
+        const firstUri = uriList
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .find((l) => l && !l.startsWith('#'));
+        if (firstUri?.startsWith('file://')) {
+          try {
+            let decoded = decodeURIComponent(new URL(firstUri).pathname);
+            if (/^\/[A-Za-z]:\//.test(decoded)) decoded = decoded.slice(1);
+            fsPath = decoded.replace(/\/+$/, '');
+          } catch {
+            // ignore
+          }
+        }
+      }
+
+      if (!fsPath) {
+        const plain = (dt.getData('text/plain') || '').trim();
+        if (plain && (/^(\/|~\/|[A-Za-z]:\\)/.test(plain) || plain.startsWith('file://'))) {
+          if (plain.startsWith('file://')) {
+            try {
+              let decoded = decodeURIComponent(new URL(plain).pathname);
+              if (/^\/[A-Za-z]:\//.test(decoded)) decoded = decoded.slice(1);
+              fsPath = decoded.replace(/\/+$/, '');
+            } catch {
+              // ignore
+            }
+          } else {
+            fsPath = plain.replace(/\/+$/, '');
+          }
+        }
+      }
+
+      if (fsPath) {
+        try {
+          const info = await api.inspectDirectory(fsPath);
+          if (!info.exists || !info.isDirectory) {
+            showToast('请拖放本地项目目录（而非单个文件）');
+            return;
+          }
+          openNewProjectModal({
+            name: info.name,
+            repoPath: info.isGitRepo ? info.path : '',
+            dropNotice: info.isGitRepo
+              ? '已识别拖放目录并自动填入本地 Git 仓库路径'
+              : '已识别拖放目录名称（该目录未检测到 .git 仓库）',
+          });
+          return;
+        } catch (err) {
+          showToast(err instanceof Error ? err.message : '读取拖放目录失败');
+          return;
+        }
+      }
+
+      // 2. 纯浏览器降级：通过 webkitGetAsEntry 读取目录名及是否包含 .git
+      const items = Array.from(dt.items ?? []);
+      type WebkitEntry = {
+        isDirectory: boolean;
+        name: string;
+        createReader?: () => {
+          readEntries: (
+            cb: (entries: Array<{ name: string }>) => void,
+            errCb?: () => void,
+          ) => void;
+        };
+      };
+      for (const item of items) {
+        const entry = (item.webkitGetAsEntry?.() ?? null) as WebkitEntry | null;
+        if (entry?.isDirectory) {
+          let hasGit = false;
+          if (typeof entry.createReader === 'function') {
+            hasGit = await new Promise<boolean>((resolve) => {
+              try {
+                entry.createReader!().readEntries(
+                  (entries) => resolve(entries.some((e) => e.name === '.git')),
+                  () => resolve(false),
+                );
+              } catch {
+                resolve(false);
+              }
+            });
+          }
+          openNewProjectModal({
+            name: entry.name,
+            repoPath: '',
+            dropNotice: hasGit
+              ? `已识别目录名「${entry.name}」并检测到 .git 仓库；因浏览器安全限制无法读取绝对路径，请点击右侧「选择目录」绑定`
+              : `已识别拖放目录「${entry.name}」`,
+          });
+          return;
+        }
+      }
+
+      showToast('请拖放本地项目目录');
+    },
+    [openNewProjectModal, showToast],
+  );
+
   const getCategoryColor = useCallback(
     (catName?: string) => {
       if (!catName) return '#64748b';
@@ -250,6 +520,61 @@ export const Dashboard: React.FC = () => {
       return null;
     }
   }, [showToast]);
+
+  const probeAndPromptGitImport = useCallback(async (project: Project) => {
+    if (!project.repoPath) return;
+    const start = new Date();
+    start.setDate(start.getDate() - 6);
+    const since = `${formatYMD(start)} 00:00:00`;
+    try {
+      const res = await api.getGitCommits({
+        repoPath: project.repoPath,
+        since,
+        onlyMine: true,
+        limit: 120,
+      });
+      if (!res.isGitRepo) return;
+      setGitImportTarget({
+        project,
+        initialCommits: res.commits,
+        initialAuthor: res.currentAuthor,
+      });
+    } catch {
+      // 优雅降级：不阻塞项目创建或绑定主流程
+    }
+  }, []);
+
+  const openNoteEditor = useCallback((task: Task) => {
+    setEditingNoteTaskId((prev) => {
+      if (prev === task.id) return null;
+      setNoteDraft(task.note ?? '');
+      window.setTimeout(() => {
+        noteTextareaRef.current?.focus();
+      }, 0);
+      return task.id;
+    });
+  }, []);
+
+  const handleSaveTaskNote = useCallback(
+    async (task: Task) => {
+      if (savingNote) return;
+      setSavingNote(true);
+      try {
+        const { task: updated } = await api.updateTask(task.id, { note: noteDraft });
+        setData((prev) => ({
+          ...prev,
+          tasks: prev.tasks.map((t) => (t.id === updated.id ? updated : t)),
+        }));
+        setEditingNoteTaskId(null);
+        showToast(updated.note ? '已保存任务备注' : '已清空任务备注');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : '保存备注失败');
+      } finally {
+        setSavingNote(false);
+      }
+    },
+    [noteDraft, savingNote, showToast],
+  );
 
   const openGenerateDrawer = useCallback(
     async (period: ReportPeriod) => {
@@ -351,7 +676,7 @@ export const Dashboard: React.FC = () => {
       selectedProjectId === 'ALL' ? quickProjectId : selectedProjectId;
     if (!targetProjId) {
       showToast('请先创建一个项目');
-      setShowNewProjModal(true);
+      openNewProjectModal();
       return;
     }
     try {
@@ -517,6 +842,10 @@ export const Dashboard: React.FC = () => {
 
   const renderTaskRow = (t: Task) => {
     const proj = sortedProjects.find((p) => p.id === t.projectId);
+    const displayProjName = t.projectName ?? proj?.name;
+    const showLegacyProjName =
+      selectedProjectId !== 'ALL' &&
+      Boolean(t.projectName && proj && t.projectName !== proj.name);
     const timeStr =
       t.done && t.completedAt
         ? `完成 ${formatHHMM(t.completedAt)}`
@@ -531,59 +860,152 @@ export const Dashboard: React.FC = () => {
       .filter(Boolean)
       .join(' ');
 
+    const isEditingNote = editingNoteTaskId === t.id;
+
     return (
-      <div
-        key={t.id}
-        className={`hpw-task-item ${t.done ? 'is-done' : ''} ${animClass}`}
-      >
-        <button
-          type="button"
-          className={`hpw-checkbox ${
-            t.done || animCompletingId === t.id ? 'is-checked' : ''
-          }`}
-          data-tip={t.done ? '取消完成标记' : '标记完成'}
-          onClick={() => void handleToggleTask(t)}
+      <div key={t.id} className="hpw-task-wrap">
+        <div
+          className={`hpw-task-item ${t.done ? 'is-done' : ''} ${animClass}`}
         >
-          <svg
-            width="11"
-            height="11"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="3"
-          >
-            <polyline points="20 6 9 17 4 12" />
-          </svg>
-        </button>
-        <div className="hpw-task-content">
-          <span className="hpw-task-title">{t.title}</span>
-          {t.category ? (
-            <span
-              className="hpw-cat-badge"
-              style={{
-                background: `${catColor}20`,
-                color: catColor,
-                borderColor: `${catColor}40`,
-              }}
-            >
-              {t.category}
-            </span>
-          ) : null}
-          {selectedProjectId === 'ALL' && proj ? (
-            <span className="hpw-proj-tag">{proj.name}</span>
-          ) : null}
-        </div>
-        <div className="hpw-task-right">
-          <span className="hpw-task-time">{timeStr}</span>
           <button
             type="button"
-            className="hpw-task-delete"
-            data-tip="删除任务"
-            onClick={() => handleDeleteTask(t)}
+            className={`hpw-checkbox ${
+              t.done || animCompletingId === t.id ? 'is-checked' : ''
+            }`}
+            data-tip={t.done ? '取消完成标记' : '标记完成'}
+            onClick={() => void handleToggleTask(t)}
           >
-            ✕
+            <svg
+              width="11"
+              height="11"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="3"
+            >
+              <polyline points="20 6 9 17 4 12" />
+            </svg>
           </button>
+          <div className="hpw-task-content">
+            <span className="hpw-task-title">{t.title}</span>
+            {t.category ? (
+              <span
+                className="hpw-cat-badge"
+                style={{
+                  background: `${catColor}20`,
+                  color: catColor,
+                  borderColor: `${catColor}40`,
+                }}
+              >
+                {t.category}
+              </span>
+            ) : null}
+            {selectedProjectId === 'ALL' && displayProjName ? (
+              <span className="hpw-proj-tag">{displayProjName}</span>
+            ) : null}
+            {showLegacyProjName ? (
+              <span className="hpw-proj-tag" data-tip="历史任务保留的原项目名称">
+                {t.projectName}
+              </span>
+            ) : null}
+          </div>
+          <div className="hpw-task-right">
+            <span className="hpw-task-time">{timeStr}</span>
+            <button
+              type="button"
+              className={`hpw-task-note-btn ${t.note ? 'has-note' : ''}`}
+              data-tip={t.note ? '编辑备注说明' : '添加备注说明'}
+              onClick={() => openNoteEditor(t)}
+            >
+              📝
+            </button>
+            <button
+              type="button"
+              className="hpw-task-delete"
+              data-tip="删除任务"
+              onClick={() => handleDeleteTask(t)}
+            >
+              ✕
+            </button>
+          </div>
         </div>
+
+        {isEditingNote ? (
+          <div className="hpw-task-note-editor">
+            <textarea
+              ref={noteTextareaRef}
+              className="hpw-task-note-textarea"
+              value={noteDraft}
+              placeholder="输入任务备注说明（支持多行，Cmd/Ctrl + Enter 快速保存）..."
+              onChange={(e) => setNoteDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  setEditingNoteTaskId(null);
+                } else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleSaveTaskNote(t);
+                }
+              }}
+            />
+            <div className="hpw-task-note-actions">
+              <span style={{ fontSize: 11, color: 'var(--hpw-text-tertiary)' }}>
+                Cmd/Ctrl + Enter 保存 · Esc 取消
+              </span>
+              <div style={{ display: 'flex', gap: 6 }}>
+                {t.note ? (
+                  <button
+                    type="button"
+                    className="hpw-btn hpw-btn-sm hpw-btn-danger-ghost"
+                    disabled={savingNote}
+                    onClick={() => {
+                      setNoteDraft('');
+                      void (async () => {
+                        setSavingNote(true);
+                        try {
+                          const { task: updated } = await api.updateTask(t.id, { note: '' });
+                          setData((prev) => ({
+                            ...prev,
+                            tasks: prev.tasks.map((x) => (x.id === updated.id ? updated : x)),
+                          }));
+                          setEditingNoteTaskId(null);
+                          showToast('已清空任务备注');
+                        } finally {
+                          setSavingNote(false);
+                        }
+                      })();
+                    }}
+                  >
+                    清空
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="hpw-btn hpw-btn-sm hpw-btn-ghost"
+                  disabled={savingNote}
+                  onClick={() => setEditingNoteTaskId(null)}
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  className="hpw-btn hpw-btn-sm hpw-btn-primary"
+                  disabled={savingNote}
+                  onClick={() => void handleSaveTaskNote(t)}
+                >
+                  {savingNote ? '保存中...' : '保存'}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : t.note ? (
+          <div
+            className="hpw-task-note-preview"
+            data-tip="点击编辑备注"
+            onClick={() => openNoteEditor(t)}
+          >
+            {t.note}
+          </div>
+        ) : null}
       </div>
     );
   };
@@ -595,8 +1017,50 @@ export const Dashboard: React.FC = () => {
   );
 
   return (
-    <div ref={shellRef} className="hpw-shell" data-hpw-theme={resolvedTheme}>
+    <div
+      ref={shellRef}
+      className="hpw-shell"
+      data-hpw-theme={resolvedTheme}
+      onDragEnter={(e) => {
+        if (!isExternalFileDrag(e)) return;
+        e.preventDefault();
+        externalDragDepthRef.current += 1;
+        setIsExternalDragging(true);
+      }}
+      onDragOver={(e) => {
+        if (!isExternalFileDrag(e)) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+      }}
+      onDragLeave={() => {
+        if (!isExternalDragging) return;
+        externalDragDepthRef.current -= 1;
+        if (externalDragDepthRef.current <= 0) {
+          externalDragDepthRef.current = 0;
+          setIsExternalDragging(false);
+        }
+      }}
+      onDrop={(e) => {
+        if (!isExternalFileDrag(e)) return;
+        e.preventDefault();
+        externalDragDepthRef.current = 0;
+        setIsExternalDragging(false);
+        void handleExternalDrop(e.dataTransfer);
+      }}
+    >
       <div ref={tooltipRef} className="hpw-tooltip" role="tooltip" />
+
+      {isExternalDragging ? (
+        <div className="hpw-drop-overlay">
+          <div className="hpw-drop-card">
+            <span className="hpw-drop-icon">📂</span>
+            <span className="hpw-drop-title">松开鼠标，以该目录新建项目</span>
+            <span className="hpw-drop-sub">
+              将自动填入目录名，如检测到 Git 仓库也会同步填入路径
+            </span>
+          </div>
+        </div>
+      ) : null}
 
       <div className="hpw-viewport">
         {/* 英雄顶栏 */}
@@ -858,8 +1322,8 @@ export const Dashboard: React.FC = () => {
               <button
                 type="button"
                 className="hpw-btn hpw-btn-accent-soft"
-                data-tip="创建一个新项目"
-                onClick={() => setShowNewProjModal(true)}
+                data-tip="创建一个新项目（也支持直接拖放系统文件夹到界面）"
+                onClick={() => openNewProjectModal()}
               >
                 + 新建项目
               </button>
@@ -924,9 +1388,9 @@ export const Dashboard: React.FC = () => {
               <div
                 className="hpw-empty"
                 style={{ flex: 1, padding: '18px 14px', cursor: 'pointer' }}
-                onClick={() => setShowNewProjModal(true)}
+                onClick={() => openNewProjectModal()}
               >
-                还没有项目，点击此处或上方「+ 新建项目」开始你的个人工作台。
+                还没有项目，点击此处、上方「+ 新建项目」或直接拖入本地项目目录开始使用。
               </div>
             ) : (
               orderedWithPlaceholder.map((item, idx) => {
@@ -1017,9 +1481,70 @@ export const Dashboard: React.FC = () => {
           <div className="hpw-card hpw-panel">
             <div className="hpw-panel-header">
               <div className="hpw-panel-title-group">
-                <h2 className="hpw-panel-title">
-                  {selectedProj ? selectedProj.name : '🎯 全部聚焦任务'}
-                </h2>
+                {selectedProj && renamingProjId === selectedProj.id ? (
+                  <form
+                    className="hpw-inline-edit-wrap"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void handleSubmitInlineRename(selectedProj);
+                    }}
+                  >
+                    <input
+                      ref={renameInputRef}
+                      className="hpw-inline-edit-input"
+                      value={renameDraft}
+                      onChange={(e) => setRenameDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') {
+                          setRenamingProjId(null);
+                          setRenameDraft('');
+                        }
+                      }}
+                    />
+                    <button
+                      type="submit"
+                      className="hpw-btn hpw-btn-sm hpw-btn-primary"
+                      data-tip="保存项目名称"
+                    >
+                      ✓
+                    </button>
+                    <button
+                      type="button"
+                      className="hpw-btn hpw-btn-sm hpw-btn-ghost"
+                      data-tip="取消修改"
+                      onClick={() => {
+                        setRenamingProjId(null);
+                        setRenameDraft('');
+                      }}
+                    >
+                      ✕
+                    </button>
+                  </form>
+                ) : (
+                  <>
+                    <h2
+                      className="hpw-panel-title"
+                      style={selectedProj ? { cursor: 'pointer' } : undefined}
+                      data-tip={selectedProj ? '双击修改项目名称' : undefined}
+                      onDoubleClick={() => {
+                        if (selectedProj) startInlineRename(selectedProj);
+                      }}
+                    >
+                      {selectedProj ? selectedProj.name : '🎯 全部聚焦任务'}
+                    </h2>
+                    {selectedProj ? (
+                      <button
+                        type="button"
+                        className="hpw-btn hpw-btn-icon hpw-btn-ghost"
+                        style={{ width: 24, height: 24, fontSize: 12 }}
+                        data-tip="修改项目名称"
+                        onClick={() => startInlineRename(selectedProj)}
+                      >
+                        ✎
+                      </button>
+                    ) : null}
+                  </>
+                )}
                 {selectedProj ? (
                   <HpwSelect
                     value={selectedProj.status}
@@ -1079,6 +1604,7 @@ export const Dashboard: React.FC = () => {
                         ),
                       }));
                       showToast(`已绑定仓库目录：${picked}`);
+                      void probeAndPromptGitImport(project);
                     }}
                   >
                     <span>📂</span>
@@ -1097,6 +1623,17 @@ export const Dashboard: React.FC = () => {
                 >
                   🏷️ 分类管理
                 </button>
+                {selectedProj ? (
+                  <button
+                    type="button"
+                    className="hpw-btn hpw-btn-icon hpw-btn-danger-ghost"
+                    style={{ width: 26, height: 26, fontSize: 13 }}
+                    data-tip="删除当前项目"
+                    onClick={() => setDeletingProject(selectedProj)}
+                  >
+                    🗑️
+                  </button>
+                ) : null}
               </div>
             </div>
 
@@ -1348,7 +1885,13 @@ export const Dashboard: React.FC = () => {
       {/* 弹窗 */}
       {showNewProjModal ? (
         <NewProjectModal
-          onClose={() => setShowNewProjModal(false)}
+          initialName={newProjPreset?.name}
+          initialRepoPath={newProjPreset?.repoPath}
+          dropNotice={newProjPreset?.dropNotice}
+          onClose={() => {
+            setShowNewProjModal(false);
+            setNewProjPreset(null);
+          }}
           onPickDirectory={pickSystemDirectory}
           onCreate={async (name, repoPath) => {
             const { project } = await api.createProject({ name, repoPath });
@@ -1358,7 +1901,74 @@ export const Dashboard: React.FC = () => {
             window.setTimeout(() => setAnimNewProjId(null), 500);
             stripRef.current?.scrollTo({ left: 0, behavior: 'smooth' });
             showToast(`已创建项目「${project.name}」`);
+            if (project.repoPath) {
+              void probeAndPromptGitImport(project);
+            }
           }}
+        />
+      ) : null}
+
+      {pendingRename ? (
+        <RenameProjectConfirmModal
+          oldName={pendingRename.project.name}
+          newName={pendingRename.newName}
+          taskCount={pendingRename.taskCount}
+          onClose={() => setPendingRename(null)}
+          onConfirm={async (syncTaskProjectName) => {
+            try {
+              await executeRenameProject(
+                pendingRename.project,
+                pendingRename.newName,
+                syncTaskProjectName,
+              );
+            } catch (err) {
+              showToast(err instanceof Error ? err.message : '修改项目名称失败');
+            }
+          }}
+        />
+      ) : null}
+
+      {deletingProject ? (
+        <DeleteProjectModal
+          projectName={deletingProject.name}
+          todoCount={
+            data.tasks.filter((t) => t.projectId === deletingProject.id && !t.done).length
+          }
+          doneCount={
+            data.tasks.filter((t) => t.projectId === deletingProject.id && t.done).length
+          }
+          onClose={() => setDeletingProject(null)}
+          onConfirm={async (deleteTasks) => {
+            await handleConfirmDeleteProject(deletingProject, deleteTasks);
+          }}
+        />
+      ) : null}
+
+      {gitImportTarget ? (
+        <GitCommitImportModal
+          project={gitImportTarget.project}
+          categories={data.categories}
+          existingCommitHashes={
+            new Set(
+              data.tasks
+                .filter(
+                  (t) =>
+                    t.projectId === gitImportTarget.project.id && Boolean(t.sourceCommitHash),
+                )
+                .map((t) => t.sourceCommitHash!),
+            )
+          }
+          initialCommits={gitImportTarget.initialCommits}
+          initialAuthor={gitImportTarget.initialAuthor}
+          onClose={() => setGitImportTarget(null)}
+          onImported={(tasks, importedCount) => {
+            if (tasks.length > 0) {
+              setData((prev) => ({ ...prev, tasks: [...tasks, ...prev.tasks] }));
+              triggerKpiBump();
+            }
+            showToast(`已从 Git 仓库导入 ${importedCount} 条已完成任务`);
+          }}
+          onToast={(msg) => showToast(msg)}
         />
       ) : null}
 

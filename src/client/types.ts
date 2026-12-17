@@ -29,11 +29,41 @@ export interface Project {
 export interface Task {
   id: string;
   projectId: string;
+  projectName?: string;
   title: string;
+  note?: string;
   category?: string;
   done: boolean;
   createdAt: string;
   completedAt?: string;
+  sourceCommitHash?: string;
+}
+
+export interface DirectoryInspectResult {
+  exists: boolean;
+  isDirectory: boolean;
+  name: string;
+  path: string;
+  isGitRepo: boolean;
+}
+
+export interface GitCommitItem {
+  hash: string;
+  shortHash: string;
+  committedAt: string;
+  author: string;
+  rawSubject: string;
+  cleanTitle: string;
+  inferredCategory?: string;
+  note?: string;
+}
+
+export interface GitCommitsResponse {
+  isGitRepo: boolean;
+  repoPath: string;
+  currentAuthor?: string;
+  commits: GitCommitItem[];
+  error?: string;
 }
 
 export interface ReportRecord {

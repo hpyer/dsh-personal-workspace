@@ -4,18 +4,24 @@ import { CAT_PALETTE } from '../utils';
 import { ColorPickerTrigger } from './ColorPickerPopover';
 
 interface NewProjectModalProps {
+  initialName?: string;
+  initialRepoPath?: string;
+  dropNotice?: string;
   onClose: () => void;
   onPickDirectory: () => Promise<string | null>;
   onCreate: (name: string, repoPath?: string) => Promise<void>;
 }
 
 export const NewProjectModal: React.FC<NewProjectModalProps> = ({
+  initialName = '',
+  initialRepoPath = '',
+  dropNotice,
   onClose,
   onPickDirectory,
   onCreate,
 }) => {
-  const [name, setName] = useState('');
-  const [repoPath, setRepoPath] = useState('');
+  const [name, setName] = useState(initialName);
+  const [repoPath, setRepoPath] = useState(initialRepoPath);
   const [submitting, setSubmitting] = useState(false);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -62,6 +68,9 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({
         </div>
         <form onSubmit={handleSubmit}>
           <div className="hpw-modal-body">
+            {dropNotice ? (
+              <div className="hpw-notice-box">{dropNotice}</div>
+            ) : null}
             <div className="hpw-field">
               <label>项目名称 *</label>
               <input
@@ -277,6 +286,250 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
         <div className="hpw-modal-foot">
           <button type="button" className="hpw-btn hpw-btn-primary" onClick={onClose}>
             完成
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface RenameProjectConfirmModalProps {
+  oldName: string;
+  newName: string;
+  taskCount: number;
+  onClose: () => void;
+  onConfirm: (syncTaskProjectName: boolean) => Promise<void>;
+}
+
+export const RenameProjectConfirmModal: React.FC<RenameProjectConfirmModalProps> = ({
+  oldName,
+  newName,
+  taskCount,
+  onClose,
+  onConfirm,
+}) => {
+  const [syncTasks, setSyncTasks] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose, submitting]);
+
+  const handleConfirm = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      await onConfirm(syncTasks);
+      onClose();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div
+      className="hpw-modal-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !submitting) onClose();
+      }}
+    >
+      <div className="hpw-modal">
+        <div className="hpw-modal-head">
+          <span>✏️ 确认修改项目名称</span>
+          <button
+            type="button"
+            className="hpw-btn hpw-btn-icon hpw-btn-ghost"
+            data-tip="关闭"
+            disabled={submitting}
+            onClick={onClose}
+          >
+            ✕
+          </button>
+        </div>
+        <div className="hpw-modal-body">
+          <div style={{ fontSize: 13.5, lineHeight: 1.6, color: 'var(--hpw-text-primary)' }}>
+            确定将项目名称从 <strong>「{oldName}」</strong> 修改为{' '}
+            <strong>「{newName}」</strong> 吗？
+          </div>
+
+          <div className="hpw-highlight-box">
+            <span>该项目下当前已存在历史任务</span>
+            <span className="hpw-highlight-num">{taskCount} 条</span>
+          </div>
+
+          <div
+            className="hpw-switch-row"
+            onClick={() => setSyncTasks((v) => !v)}
+          >
+            <div className="hpw-switch-text">
+              <span className="hpw-switch-title">同步修改历史任务</span>
+              <span className="hpw-switch-desc">
+                {syncTasks
+                  ? `历史任务所属项目名称将同步更新为「${newName}」`
+                  : `历史任务将保留原项目名称「${oldName}」，仅新任务使用新名称`}
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={syncTasks}
+              className={`hpw-switch ${syncTasks ? 'is-on' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                setSyncTasks((v) => !v);
+              }}
+            />
+          </div>
+        </div>
+        <div className="hpw-modal-foot">
+          <button
+            type="button"
+            className="hpw-btn hpw-btn-ghost"
+            disabled={submitting}
+            onClick={onClose}
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            className="hpw-btn hpw-btn-primary"
+            disabled={submitting}
+            onClick={() => void handleConfirm()}
+          >
+            {submitting ? '保存中...' : '确认修改'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+interface DeleteProjectModalProps {
+  projectName: string;
+  todoCount: number;
+  doneCount: number;
+  onClose: () => void;
+  onConfirm: (deleteTasks: boolean) => Promise<void>;
+}
+
+export const DeleteProjectModal: React.FC<DeleteProjectModalProps> = ({
+  projectName,
+  todoCount,
+  doneCount,
+  onClose,
+  onConfirm,
+}) => {
+  const totalTasks = todoCount + doneCount;
+  const [deleteTasks, setDeleteTasks] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !submitting) onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose, submitting]);
+
+  const handleConfirm = async () => {
+    if (submitting) return;
+    setSubmitting(true);
+    try {
+      await onConfirm(totalTasks > 0 ? deleteTasks : false);
+      onClose();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div
+      className="hpw-modal-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !submitting) onClose();
+      }}
+    >
+      <div className="hpw-modal">
+        <div className="hpw-modal-head">
+          <span>🗑️ 删除项目</span>
+          <button
+            type="button"
+            className="hpw-btn hpw-btn-icon hpw-btn-ghost"
+            data-tip="关闭"
+            disabled={submitting}
+            onClick={onClose}
+          >
+            ✕
+          </button>
+        </div>
+        <div className="hpw-modal-body">
+          <div style={{ fontSize: 13.5, lineHeight: 1.6, color: 'var(--hpw-text-primary)' }}>
+            确定要删除项目 <strong>「{projectName}」</strong> 吗？删除后任务列表将自动切换回「全部项目」模式。
+          </div>
+
+          <div className={`hpw-highlight-box ${totalTasks > 0 ? 'is-danger' : ''}`}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <span style={{ fontWeight: 600 }}>已存在任务数</span>
+              {totalTasks > 0 ? (
+                <span style={{ fontSize: 11.5, opacity: 0.85 }}>
+                  待办 {todoCount} 条 · 已完成 {doneCount} 条
+                </span>
+              ) : (
+                <span style={{ fontSize: 11.5, opacity: 0.85 }}>该项目下暂无任务</span>
+              )}
+            </div>
+            <span className="hpw-highlight-num">{totalTasks} 条</span>
+          </div>
+
+          <div
+            className={`hpw-switch-row ${totalTasks === 0 ? 'is-disabled' : ''}`}
+            onClick={() => {
+              if (totalTasks > 0) setDeleteTasks((v) => !v);
+            }}
+          >
+            <div className="hpw-switch-text">
+              <span className="hpw-switch-title">同步删除历史任务</span>
+              <span className="hpw-switch-desc">
+                {totalTasks === 0
+                  ? '该项目下无历史任务'
+                  : deleteTasks
+                    ? `开启后将一并删除该项目下的 ${totalTasks} 条历史任务`
+                    : '默认不删除，历史任务将在「全部项目」中保留并显示原项目名'}
+              </span>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={deleteTasks}
+              disabled={totalTasks === 0}
+              className={`hpw-switch ${deleteTasks ? 'is-on is-danger' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                if (totalTasks > 0) setDeleteTasks((v) => !v);
+              }}
+            />
+          </div>
+        </div>
+        <div className="hpw-modal-foot">
+          <button
+            type="button"
+            className="hpw-btn hpw-btn-ghost"
+            disabled={submitting}
+            onClick={onClose}
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            className="hpw-btn hpw-btn-danger"
+            disabled={submitting}
+            onClick={() => void handleConfirm()}
+          >
+            {submitting ? '删除中...' : '确认删除'}
           </button>
         </div>
       </div>
