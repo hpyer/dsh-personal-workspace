@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { api } from '../api';
 import type { TaskCategory } from '../types';
 import { CAT_PALETTE } from '../utils';
 import { ColorPickerTrigger } from './ColorPickerPopover';
@@ -83,7 +84,7 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({
               />
             </div>
             <div className="hpw-field">
-              <label>绑定本地 Git 仓库目录（可选，Phase 2 用于提取提交记录）</label>
+              <label>绑定本地 Git 仓库目录（可选，创建后可自动读取近期提交）</label>
               <div style={{ display: 'flex', gap: 6 }}>
                 <input
                   className="hpw-input hpw-input-mono"
@@ -97,7 +98,18 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({
                   data-tip="调用系统原生目录选择器"
                   onClick={async () => {
                     const picked = await onPickDirectory();
-                    if (picked) setRepoPath(picked);
+                    if (!picked) return;
+                    setRepoPath(picked);
+                    if (!name.trim()) {
+                      try {
+                        const info = await api.inspectDirectory(picked);
+                        if (info.isDirectory && info.title) {
+                          setName(info.title);
+                        }
+                      } catch {
+                        // ignore
+                      }
+                    }
                   }}
                 >
                   📂 选择目录

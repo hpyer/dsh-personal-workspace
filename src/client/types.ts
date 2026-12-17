@@ -43,6 +43,8 @@ export interface DirectoryInspectResult {
   exists: boolean;
   isDirectory: boolean;
   name: string;
+  title: string;
+  readmeTitle?: string;
   path: string;
   isGitRepo: boolean;
 }

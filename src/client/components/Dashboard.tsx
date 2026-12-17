@@ -34,6 +34,21 @@ import { ReportDrawer } from './ReportDrawer';
 
 const THEME_STORAGE_KEY = 'hpw-theme-mode';
 
+function detectDesktopShell(): boolean {
+  if (typeof window === 'undefined') return false;
+  const win = window as Window & {
+    electron?: unknown;
+    __TAURI__?: unknown;
+    __TAURI_INTERNALS__?: unknown;
+  };
+  return Boolean(
+    win.electron ||
+      win.__TAURI__ ||
+      win.__TAURI_INTERNALS__ ||
+      /\bElectron\//i.test(navigator.userAgent),
+  );
+}
+
 function readStoredThemeMode(): ThemeMode {
   try {
     const val = localStorage.getItem(THEME_STORAGE_KEY);
@@ -434,6 +449,20 @@ export const Dashboard: React.FC = () => {
         }
       }
 
+      const buildDropNotice = (info: {
+        name: string;
+        readmeTitle?: string;
+        isGitRepo: boolean;
+      }) => {
+        const titlePart = info.readmeTitle
+          ? `已从 README 提取标题「${info.readmeTitle}」`
+          : `已识别目录「${info.name}」`;
+        const gitPart = info.isGitRepo
+          ? '并自动填入本地 Git 仓库路径'
+          : '（该目录未检测到 Git 仓库）';
+        return `${titlePart}${gitPart}`;
+      };
+
       if (fsPath) {
         try {
           const info = await api.inspectDirectory(fsPath);
@@ -442,11 +471,9 @@ export const Dashboard: React.FC = () => {
             return;
           }
           openNewProjectModal({
-            name: info.name,
+            name: info.title || info.name,
             repoPath: info.isGitRepo ? info.path : '',
-            dropNotice: info.isGitRepo
-              ? '已识别拖放目录并自动填入本地 Git 仓库路径'
-              : '已识别拖放目录名称（该目录未检测到 .git 仓库）',
+            dropNotice: buildDropNotice(info),
           });
           return;
         } catch (err) {
@@ -455,40 +482,91 @@ export const Dashboard: React.FC = () => {
         }
       }
 
-      // 2. 纯浏览器降级：通过 webkitGetAsEntry 读取目录名及是否包含 .git
+      // 2. 纯浏览器降级：通过 webkitGetAsEntry 读取目录名与顶层子项指纹，交给 Host 端定位本地路径 + Git + README
       const items = Array.from(dt.items ?? []);
       type WebkitEntry = {
         isDirectory: boolean;
+        isFile?: boolean;
         name: string;
+        file?: (cb: (f: File) => void, errCb?: () => void) => void;
         createReader?: () => {
           readEntries: (
-            cb: (entries: Array<{ name: string }>) => void,
+            cb: (entries: WebkitEntry[]) => void,
             errCb?: () => void,
           ) => void;
         };
       };
+
+      const readAllChildEntries = async (dirEntry: WebkitEntry): Promise<WebkitEntry[]> => {
+        if (typeof dirEntry.createReader !== 'function') return [];
+        const reader = dirEntry.createReader();
+        const collected: WebkitEntry[] = [];
+        for (let round = 0; round < 20; round++) {
+          const batch = await new Promise<WebkitEntry[]>((resolve) => {
+            try {
+              reader.readEntries(
+                (entries) => resolve(entries),
+                () => resolve([]),
+              );
+            } catch {
+              resolve([]);
+            }
+          });
+          if (batch.length === 0) break;
+          collected.push(...batch);
+          if (collected.length >= 200) break;
+        }
+        return collected;
+      };
+
+      const extractBrowserReadmeTitle = async (
+        childEntries: WebkitEntry[],
+      ): Promise<string | undefined> => {
+        const readmeEntry = childEntries.find(
+          (e) => !e.isDirectory && /^readme(\.(md|markdown|mdx|txt))?$/i.test(e.name),
+        );
+        if (!readmeEntry?.file) return undefined;
+        const text = await new Promise<string>((resolve) => {
+          try {
+            readmeEntry.file!(
+              (f) => {
+                if (f.size > 512 * 1024) {
+                  resolve('');
+                  return;
+                }
+                void f.text().then(resolve, () => resolve(''));
+              },
+              () => resolve(''),
+            );
+          } catch {
+            resolve('');
+          }
+        });
+        const match = text.replace(/\r\n/g, '\n').match(/^#\s+(.+?)\s*#*$/m);
+        if (!match) return undefined;
+        const cleaned = match[1]
+          .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+          .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+          .replace(/<[^>]+>/g, '')
+          .replace(/[*_`~]/g, '')
+          .trim();
+        return cleaned && cleaned.length <= 80 ? cleaned : undefined;
+      };
+
       for (const item of items) {
         const entry = (item.webkitGetAsEntry?.() ?? null) as WebkitEntry | null;
         if (entry?.isDirectory) {
-          let hasGit = false;
-          if (typeof entry.createReader === 'function') {
-            hasGit = await new Promise<boolean>((resolve) => {
-              try {
-                entry.createReader!().readEntries(
-                  (entries) => resolve(entries.some((e) => e.name === '.git')),
-                  () => resolve(false),
-                );
-              } catch {
-                resolve(false);
-              }
-            });
-          }
+          const childEntries = await readAllChildEntries(entry);
+          const browserReadmeTitle = await extractBrowserReadmeTitle(childEntries);
+          const envHint = detectDesktopShell()
+            ? '未能获取该目录的完整路径，如需绑定 Git 仓库请点击下方「选择目录」'
+            : '当前为浏览器环境，受安全限制无法读取本机绝对路径，如需绑定 Git 仓库请点击下方「选择目录」';
           openNewProjectModal({
-            name: entry.name,
+            name: browserReadmeTitle || entry.name,
             repoPath: '',
-            dropNotice: hasGit
-              ? `已识别目录名「${entry.name}」并检测到 .git 仓库；因浏览器安全限制无法读取绝对路径，请点击右侧「选择目录」绑定`
-              : `已识别拖放目录「${entry.name}」`,
+            dropNotice: browserReadmeTitle
+              ? `已从 README 提取标题「${browserReadmeTitle}」。${envHint}`
+              : `已识别拖放目录「${entry.name}」。${envHint}`,
           });
           return;
         }
@@ -1056,7 +1134,9 @@ export const Dashboard: React.FC = () => {
             <span className="hpw-drop-icon">📂</span>
             <span className="hpw-drop-title">松开鼠标，以该目录新建项目</span>
             <span className="hpw-drop-sub">
-              将自动填入目录名，如检测到 Git 仓库也会同步填入路径
+              {detectDesktopShell()
+                ? '将自动读取 README 标题（无则取目录名），如检测到 Git 仓库也会同步填入路径'
+                : '将自动读取 README 标题（无则取目录名）；浏览器环境需在弹窗中手动选择仓库目录'}
             </span>
           </div>
         </div>
