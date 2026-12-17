@@ -129,6 +129,11 @@ test('HTTP routes support inspect-directory, project rename with task sync, and 
   const plainFile = path.join(tmpDir, 'notes.txt');
 
   await fs.mkdir(path.join(gitRepoDir, '.git'), { recursive: true });
+  await fs.writeFile(
+    path.join(gitRepoDir, 'README.md'),
+    '# Paper Subscription ![badge](https://example.com/b.svg)\n\n简介内容\n',
+    'utf8',
+  );
   await fs.mkdir(plainDir, { recursive: true });
   await fs.writeFile(plainFile, 'hello', 'utf8');
 
@@ -192,13 +197,15 @@ test('HTTP routes support inspect-directory, project rename with task sync, and 
       return { statusCode, data: rawBody ? JSON.parse(rawBody) : null };
     };
 
-    // 1. inspect-directory：Git 仓库目录 / 普通目录 / 文件
+    // 1. inspect-directory：Git 仓库目录（含 README 标题提取） / 普通目录（回退目录名） / 文件
     const gitRes = await invokeRoute('POST', '/hpyer-personal-workspace/api/inspect-directory', {
       path: gitRepoDir,
     });
     assert.equal(gitRes.statusCode, 200);
     assert.equal(gitRes.data.isDirectory, true);
     assert.equal(gitRes.data.name, 'demo-git-repo');
+    assert.equal(gitRes.data.readmeTitle, 'Paper Subscription');
+    assert.equal(gitRes.data.title, 'Paper Subscription');
     assert.equal(gitRes.data.isGitRepo, true);
 
     const plainRes = await invokeRoute('POST', '/hpyer-personal-workspace/api/inspect-directory', {
@@ -206,6 +213,8 @@ test('HTTP routes support inspect-directory, project rename with task sync, and 
     });
     assert.equal(plainRes.data.isDirectory, true);
     assert.equal(plainRes.data.name, 'demo-plain-dir');
+    assert.equal(plainRes.data.readmeTitle, undefined);
+    assert.equal(plainRes.data.title, 'demo-plain-dir');
     assert.equal(plainRes.data.isGitRepo, false);
 
     const fileRes = await invokeRoute('POST', '/hpyer-personal-workspace/api/inspect-directory', {
