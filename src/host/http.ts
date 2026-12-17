@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { inspectLocalDirectory } from './directory.js';
 import { readRecentGitCommits } from './git.js';
 import { generateReport } from './report.js';
+import { optimizeReportWithLlm, type AiRuntimeHolder } from './reportOptimize.js';
 import type {
   Project,
   ProjectStatus,
@@ -94,6 +95,7 @@ function sendJson(res: ServerResponse, statusCode: number, payload: unknown): vo
 export function registerWorkspaceRoutes(
   webServer: WebServerService,
   store: WorkspaceStore,
+  aiRuntime?: AiRuntimeHolder,
 ): () => void {
   const cleanups: Array<() => void> = [];
 
@@ -515,6 +517,34 @@ export function registerWorkspaceRoutes(
       rec.archivedAt = new Date().toISOString();
     });
     sendJson(res, 200, { ok: true });
+  });
+
+  // 8.1 AI 一键优化报告（基于 DSH ctx.llm + ctx.agentDefaultModel 旁路一次性调用）
+  mount('POST', '/api/report-optimize', async (req, res) => {
+    const body = await readJsonBody<{
+      period?: ReportPeriod;
+      title?: string;
+      markdown?: string;
+    }>(req);
+    const period: ReportPeriod = body.period && VALID_PERIODS.includes(body.period)
+      ? body.period
+      : 'day';
+    const title = String(body.title ?? '').trim() || '工作报告';
+    const markdown = String(body.markdown ?? '');
+
+    if (!aiRuntime?.llm || !aiRuntime?.agentDefaultModel) {
+      throw new HttpError(
+        503,
+        '当前 DSH 环境未提供模型推理服务（ctx.llm），暂不支持 AI 一键优化',
+      );
+    }
+
+    const result = await optimizeReportWithLlm(aiRuntime, {
+      period,
+      title,
+      markdown,
+    });
+    sendJson(res, 200, result);
   });
 
   // 9. 调用系统原生目录选择对话框（macOS osascript）
