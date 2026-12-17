@@ -1,0 +1,85 @@
+name: Release to npm and GitHub
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+          registry-url: 'https://registry.npmjs.org'
+
+      - name: Verify tag matches package.json version
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          if [ "$TAG_VERSION" != "$PKG_VERSION" ]; then
+            echo "Error: Git tag ($GITHUB_REF_NAME) does not match package.json version ($PKG_VERSION)"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck, build, and test
+        run: |
+          pnpm typecheck
+          pnpm build
+          pnpm test
+
+      - name: Publish to npmjs.com
+        run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: Extract release notes from CHANGELOG.md
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const tag = process.env.GITHUB_REF_NAME || "";
+            const ver = tag.replace(/^v/, "");
+            const escaped = ver.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const content = fs.existsSync("CHANGELOG.md")
+              ? fs.readFileSync("CHANGELOG.md", "utf8")
+              : "";
+            const headingRe = new RegExp(
+              `^##\\s+\\[?v?${escaped}\\]?(?:\\s+-.*|\\s*)$`,
+              "m"
+            );
+            const match = content.match(headingRe);
+            let notes = "";
+            if (match && match.index !== undefined) {
+              const rest = content.slice(match.index + match[0].length);
+              const nextIdx = rest.search(/^##\s+/m);
+              notes = (nextIdx >= 0 ? rest.slice(0, nextIdx) : rest).trim();
+            }
+            if (!notes) {
+              notes = `Release ${tag}`;
+            }
+            fs.writeFileSync("/tmp/release-notes.md", notes + "\n", "utf8");
+          '
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: ${{ github.ref_name }}
+          body_path: /tmp/release-notes.md
+          generate_release_notes: false
