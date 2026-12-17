@@ -85,12 +85,13 @@ test('Host apply registers 5 hpyer_pw_* tools and persists safely with backups',
       taskId: added[0].task.id,
     });
 
-    // 4. 生成并归档今日日报
+    // 4. 生成并归档今日日报（验证不含任务后置时间）
     const dayReport = await registeredTools.get('hpyer_pw_generate_report').execute({
       period: 'day',
       saveArchive: true,
     });
-    assert.ok(dayReport.markdown.includes('[迭代开发] 任务 1'));
+    assert.ok(dayReport.markdown.includes('- [x] [迭代开发] 任务 1\n'));
+    assert.equal(/- \[x\] \[迭代开发\] 任务 1 \(\d{2}:\d{2}\)/.test(dayReport.markdown), false);
     assert.ok(dayReport.archivedReportId);
 
     // 5. 完成任务 2 后聚合周报（验证引用日报 + 补漏任务 2 且不重复任务 1）

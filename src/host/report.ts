@@ -214,7 +214,7 @@ export function generateReport(
       lines.push(`${period === 'day' ? '##' : '###'} ${projName}`);
       for (const item of items) {
         const catPrefix = item.category ? `[${item.category}] ` : '';
-        lines.push(`- [x] ${catPrefix}${item.title} (${formatHHMM(item.completedAt!)})`);
+        lines.push(`- [x] ${catPrefix}${item.title}`);
       }
       lines.push('');
     }
