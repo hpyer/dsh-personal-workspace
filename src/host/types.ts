@@ -1,0 +1,71 @@
+export type ProjectStatus = 'active' | 'paused' | 'done';
+
+export type ReportPeriod =
+  | 'day'
+  | 'week'
+  | 'month'
+  | 'quarter'
+  | 'half_year'
+  | 'year';
+
+export interface TaskCategory {
+  id: string;
+  name: string;
+  color: string;
+  order: number;
+}
+
+export interface Project {
+  id: string;
+  name: string;
+  status: ProjectStatus;
+  order: number;
+  repoPath?: string;
+  createdAt: string;
+  archivedAt?: string;
+}
+
+export interface Task {
+  id: string;
+  projectId: string;
+  title: string;
+  category?: string;
+  done: boolean;
+  createdAt: string;
+  completedAt?: string;
+  deletedAt?: string;
+}
+
+export interface ReportRecord {
+  id: string;
+  period: ReportPeriod;
+  periodKey: string;
+  title: string;
+  rangeStart: string;
+  rangeEnd: string;
+  markdown: string;
+  sourceReportIds: string[];
+  sourceTaskIds: string[];
+  createdAt: string;
+  updatedAt: string;
+  archivedAt?: string;
+}
+
+export interface WorkspaceData {
+  schemaVersion: 1;
+  categories: TaskCategory[];
+  projects: Project[];
+  tasks: Task[];
+  reports: ReportRecord[];
+}
+
+export interface WorkspaceStore {
+  read(): Promise<WorkspaceData>;
+  mutate<T>(
+    updater: (data: WorkspaceData) => T | Promise<T>,
+  ): Promise<{ data: WorkspaceData; result: T }>;
+}
+
+export interface PluginConfig {
+  dataFile?: string;
+}
