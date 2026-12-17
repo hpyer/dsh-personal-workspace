@@ -14,11 +14,15 @@ import type {
 } from '../types';
 import {
   copyTextToClipboard,
+  formatDuration,
+  formatFullDateTime,
   formatHHMM,
+  formatShortDateTime,
   formatYMD,
   getGreeting,
   getPathBasename,
   getStartOfWeek,
+  getTaskDurationMs,
   isSameDay,
   isTodayIso,
   PERIOD_LABELS,
@@ -935,10 +939,22 @@ export const Dashboard: React.FC = () => {
     const showLegacyProjName =
       selectedProjectId !== 'ALL' &&
       Boolean(t.projectName && proj && t.projectName !== proj.name);
+    const isGitImported = Boolean(t.sourceCommitHash || (t.completedAt && t.createdAt === t.completedAt));
+    const durationMs = getTaskDurationMs(t);
     const timeStr =
       t.done && t.completedAt
-        ? `完成 ${formatHHMM(t.completedAt)}`
-        : formatHHMM(t.createdAt);
+        ? isGitImported
+          ? formatShortDateTime(t.completedAt)
+          : `${formatShortDateTime(t.createdAt)} → ${formatShortDateTime(t.completedAt)}`
+        : formatShortDateTime(t.createdAt);
+    const timeTip =
+      t.done && t.completedAt
+        ? isGitImported
+          ? `提交时间：${formatFullDateTime(t.completedAt)}（Git 导入，不计入耗时统计）`
+          : `创建：${formatFullDateTime(t.createdAt)} · 完成：${formatFullDateTime(t.completedAt)}${
+              durationMs !== null ? ` · 耗时：${formatDuration(durationMs)}` : ''
+            }`
+        : `创建时间：${formatFullDateTime(t.createdAt)}`;
     const catColor = getCategoryColor(t.category);
     const animClass = [
       animNewTaskId === t.id ? 'is-anim-task-enter' : '',
@@ -999,7 +1015,9 @@ export const Dashboard: React.FC = () => {
             ) : null}
           </div>
           <div className="hpw-task-right">
-            <span className="hpw-task-time">{timeStr}</span>
+            <span className="hpw-task-time" data-tip={timeTip}>
+              {timeStr}
+            </span>
             <button
               type="button"
               className={`hpw-task-note-btn ${t.note ? 'has-note' : ''}`}

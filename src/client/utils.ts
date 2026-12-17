@@ -37,6 +37,46 @@ export function formatHHMM(dateOrIso: Date | string): string {
   return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }
 
+export function formatShortDateTime(dateOrIso: Date | string): string {
+  const d = typeof dateOrIso === 'string' ? new Date(dateOrIso) : dateOrIso;
+  if (isSameDay(d, new Date())) return formatHHMM(d);
+  return `${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${formatHHMM(d)}`;
+}
+
+export function formatFullDateTime(dateOrIso: Date | string): string {
+  const d = typeof dateOrIso === 'string' ? new Date(dateOrIso) : dateOrIso;
+  return `${formatYMD(d)} ${formatHHMM(d)}`;
+}
+
+/**
+ * 计算任务耗时（毫秒）。
+ * 对于未完成任务、Git 批量导入任务（sourceCommitHash 存在）或创建时间与完成时间一致的任务，返回 null 以在耗时统计中忽略。
+ */
+export function getTaskDurationMs(task: {
+  done: boolean;
+  createdAt: string;
+  completedAt?: string;
+  sourceCommitHash?: string;
+}): number | null {
+  if (!task.done || !task.completedAt) return null;
+  if (task.sourceCommitHash || task.createdAt === task.completedAt) return null;
+  const start = new Date(task.createdAt).getTime();
+  const end = new Date(task.completedAt).getTime();
+  if (Number.isNaN(start) || Number.isNaN(end) || end <= start) return null;
+  return end - start;
+}
+
+export function formatDuration(ms: number): string {
+  const totalMinutes = Math.floor(ms / 60000);
+  if (totalMinutes < 1) return '不足 1 分钟';
+  const days = Math.floor(totalMinutes / 1440);
+  const hours = Math.floor((totalMinutes % 1440) / 60);
+  const mins = totalMinutes % 60;
+  if (days > 0) return hours > 0 ? `${days} 天 ${hours} 小时` : `${days} 天`;
+  if (hours > 0) return mins > 0 ? `${hours} 小时 ${mins} 分` : `${hours} 小时`;
+  return `${mins} 分钟`;
+}
+
 export function isSameDay(a: Date, b: Date): boolean {
   return (
     a.getFullYear() === b.getFullYear() &&
