@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
 
 test('built host and client bundles follow DSH constraints', async () => {
   const hostMod = await import('../dist/host/index.js');
@@ -112,6 +116,342 @@ test('Host apply registers 5 hpyer_pw_* tools and persists safely with backups',
     fakeCtx._cleanups.forEach((fn) => fn?.());
     assert.equal(disposed, true);
     assert.equal(registeredTools.size, 0);
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('HTTP routes support inspect-directory, project rename with task sync, and project soft-delete', async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'hpw-http-test-'));
+  const dataFile = path.join(tmpDir, 'workspace.json');
+  const gitRepoDir = path.join(tmpDir, 'demo-git-repo');
+  const plainDir = path.join(tmpDir, 'demo-plain-dir');
+  const plainFile = path.join(tmpDir, 'notes.txt');
+
+  await fs.mkdir(path.join(gitRepoDir, '.git'), { recursive: true });
+  await fs.mkdir(plainDir, { recursive: true });
+  await fs.writeFile(plainFile, 'hello', 'utf8');
+
+  try {
+    const hostMod = await import('../dist/host/index.js');
+    const routes = [];
+
+    const fakeCtx = {
+      tools: { register: () => () => {} },
+      effect(fn) {
+        fn();
+      },
+      inject(deps, fn) {
+        if (deps.includes('webServer')) {
+          fn({
+            webServer: {
+              register(route) {
+                routes.push(route);
+                return () => {};
+              },
+            },
+          });
+        }
+      },
+    };
+
+    hostMod.apply(fakeCtx, { dataFile });
+
+    const invokeRoute = async (method, routePath, body, params) => {
+      const urlPath = routePath.split('?')[0];
+      const match = routes.find((r) => {
+        if (r.method !== method) return false;
+        const rp = r.path.split('/').filter(Boolean);
+        const up = urlPath.split('/').filter(Boolean);
+        if (rp.length !== up.length) return false;
+        return rp.every((seg, idx) => seg.startsWith(':') || seg === up[idx]);
+      });
+      assert.ok(match, `Route not found: ${method} ${routePath}`);
+      let statusCode = 200;
+      let rawBody = '';
+      const req = {
+        url: routePath,
+        body,
+      };
+      const res = {
+        headersSent: false,
+        writableEnded: false,
+        setHeader() {},
+        end(chunk) {
+          rawBody = String(chunk ?? '');
+          this.writableEnded = true;
+        },
+        get statusCode() {
+          return statusCode;
+        },
+        set statusCode(code) {
+          statusCode = code;
+        },
+      };
+      await match.handler(req, res, params);
+      return { statusCode, data: rawBody ? JSON.parse(rawBody) : null };
+    };
+
+    // 1. inspect-directory：Git 仓库目录 / 普通目录 / 文件
+    const gitRes = await invokeRoute('POST', '/hpyer-personal-workspace/api/inspect-directory', {
+      path: gitRepoDir,
+    });
+    assert.equal(gitRes.statusCode, 200);
+    assert.equal(gitRes.data.isDirectory, true);
+    assert.equal(gitRes.data.name, 'demo-git-repo');
+    assert.equal(gitRes.data.isGitRepo, true);
+
+    const plainRes = await invokeRoute('POST', '/hpyer-personal-workspace/api/inspect-directory', {
+      path: plainDir,
+    });
+    assert.equal(plainRes.data.isDirectory, true);
+    assert.equal(plainRes.data.name, 'demo-plain-dir');
+    assert.equal(plainRes.data.isGitRepo, false);
+
+    const fileRes = await invokeRoute('POST', '/hpyer-personal-workspace/api/inspect-directory', {
+      path: plainFile,
+    });
+    assert.equal(fileRes.data.isDirectory, false);
+
+    // 2. 创建项目与任务
+    const p1 = (
+      await invokeRoute('POST', '/hpyer-personal-workspace/api/projects', { name: '项目 Alpha' })
+    ).data.project;
+    const t1 = (
+      await invokeRoute('POST', '/hpyer-personal-workspace/api/tasks', {
+        projectId: p1.id,
+        title: '历史任务 1',
+      })
+    ).data.task;
+    assert.equal(t1.projectName, '项目 Alpha');
+
+    // 3. 重命名项目：不同步修改历史任务
+    await invokeRoute(
+      'PATCH',
+      `/hpyer-personal-workspace/api/projects/${p1.id}`,
+      { name: '项目 Beta', syncTaskProjectName: false },
+      { id: p1.id },
+    );
+    let state = (await invokeRoute('GET', '/hpyer-personal-workspace/api/state')).data;
+    assert.equal(state.projects.find((p) => p.id === p1.id).name, '项目 Beta');
+    assert.equal(state.tasks.find((t) => t.id === t1.id).projectName, '项目 Alpha');
+
+    // 4. 重命名项目：同步修改历史任务（默认行为）
+    await invokeRoute(
+      'PATCH',
+      `/hpyer-personal-workspace/api/projects/${p1.id}`,
+      { name: '项目 Gamma', syncTaskProjectName: true },
+      { id: p1.id },
+    );
+    state = (await invokeRoute('GET', '/hpyer-personal-workspace/api/state')).data;
+    assert.equal(state.tasks.find((t) => t.id === t1.id).projectName, '项目 Gamma');
+
+    // 5. 删除项目：默认不删除历史任务，任务保留并保留原项目名快照
+    const delKeep = await invokeRoute(
+      'DELETE',
+      `/hpyer-personal-workspace/api/projects/${p1.id}`,
+      { deleteTasks: false },
+      { id: p1.id },
+    );
+    assert.equal(delKeep.statusCode, 200);
+    assert.equal(delKeep.data.deletedTaskCount, 0);
+    state = (await invokeRoute('GET', '/hpyer-personal-workspace/api/state')).data;
+    assert.equal(state.projects.some((p) => p.id === p1.id), false);
+    assert.equal(state.tasks.find((t) => t.id === t1.id).projectName, '项目 Gamma');
+
+    // 6. 删除项目：同步删除历史任务
+    const p2 = (
+      await invokeRoute('POST', '/hpyer-personal-workspace/api/projects', { name: '项目 Delta' })
+    ).data.project;
+    const t2 = (
+      await invokeRoute('POST', '/hpyer-personal-workspace/api/tasks', {
+        projectId: p2.id,
+        title: '将被同步删除的任务',
+      })
+    ).data.task;
+    const delAll = await invokeRoute(
+      'DELETE',
+      `/hpyer-personal-workspace/api/projects/${p2.id}`,
+      { deleteTasks: true },
+      { id: p2.id },
+    );
+    assert.equal(delAll.statusCode, 200);
+    assert.equal(delAll.data.deletedTaskCount, 1);
+    state = (await invokeRoute('GET', '/hpyer-personal-workspace/api/state')).data;
+    assert.equal(state.projects.some((p) => p.id === p2.id), false);
+    assert.equal(state.tasks.some((t) => t.id === t2.id), false);
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('HTTP routes support reading git commits, deduplicated batch import, and editing task notes', async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'hpw-git-test-'));
+  const dataFile = path.join(tmpDir, 'workspace.json');
+  const repoDir = path.join(tmpDir, 'sample-repo');
+  const nonGitDir = path.join(tmpDir, 'plain-dir');
+  await fs.mkdir(repoDir, { recursive: true });
+  await fs.mkdir(nonGitDir, { recursive: true });
+
+  // 初始化真实临时 Git 仓库并生成两条带规范前缀与正文的提交
+  await execFileAsync('git', ['init'], { cwd: repoDir });
+  await execFileAsync('git', ['config', 'user.name', 'Test User'], { cwd: repoDir });
+  await execFileAsync('git', ['config', 'user.email', 'test@example.com'], { cwd: repoDir });
+
+  await fs.writeFile(path.join(repoDir, 'a.txt'), 'v1\n', 'utf8');
+  await execFileAsync('git', ['add', '.'], { cwd: repoDir });
+  await execFileAsync(
+    'git',
+    [
+      'commit',
+      '-m',
+      'feat(store): 支持任务备注字段\n\n补充多行备注说明\n\nSigned-off-by: Test User <test@example.com>',
+    ],
+    { cwd: repoDir },
+  );
+
+  await fs.writeFile(path.join(repoDir, 'README.md'), '# Doc\n', 'utf8');
+  await execFileAsync('git', ['add', '.'], { cwd: repoDir });
+  await execFileAsync('git', ['commit', '-m', 'docs: 更新使用文档'], { cwd: repoDir });
+
+  try {
+    const hostMod = await import('../dist/host/index.js');
+    const routes = [];
+
+    const fakeCtx = {
+      tools: { register: () => () => {} },
+      effect(fn) {
+        fn();
+      },
+      inject(deps, fn) {
+        if (deps.includes('webServer')) {
+          fn({
+            webServer: {
+              register(route) {
+                routes.push(route);
+                return () => {};
+              },
+            },
+          });
+        }
+      },
+    };
+
+    hostMod.apply(fakeCtx, { dataFile });
+
+    const invokeRoute = async (method, routePath, body, params) => {
+      const urlPath = routePath.split('?')[0];
+      const match = routes.find((r) => {
+        if (r.method !== method) return false;
+        const rp = r.path.split('/').filter(Boolean);
+        const up = urlPath.split('/').filter(Boolean);
+        if (rp.length !== up.length) return false;
+        return rp.every((seg, idx) => seg.startsWith(':') || seg === up[idx]);
+      });
+      assert.ok(match, `Route not found: ${method} ${routePath}`);
+      let statusCode = 200;
+      let rawBody = '';
+      const req = { url: routePath, body };
+      const res = {
+        headersSent: false,
+        writableEnded: false,
+        setHeader() {},
+        end(chunk) {
+          rawBody = String(chunk ?? '');
+          this.writableEnded = true;
+        },
+        get statusCode() {
+          return statusCode;
+        },
+        set statusCode(code) {
+          statusCode = code;
+        },
+      };
+      await match.handler(req, res, params);
+      return { statusCode, data: rawBody ? JSON.parse(rawBody) : null };
+    };
+
+    // 1. 非 Git 目录优雅降级
+    const nonGitRes = await invokeRoute('POST', '/hpyer-personal-workspace/api/git/commits', {
+      repoPath: nonGitDir,
+    });
+    assert.equal(nonGitRes.statusCode, 200);
+    assert.equal(nonGitRes.data.isGitRepo, false);
+    assert.equal(nonGitRes.data.commits.length, 0);
+
+    // 2. 读取 Git 提交并验证规范前缀剔除、分类推断与 trailer 清理
+    const gitRes = await invokeRoute('POST', '/hpyer-personal-workspace/api/git/commits', {
+      repoPath: repoDir,
+      onlyMine: true,
+    });
+    assert.equal(gitRes.statusCode, 200);
+    assert.equal(gitRes.data.isGitRepo, true);
+    assert.equal(gitRes.data.commits.length, 2);
+
+    const docCommit = gitRes.data.commits.find((c) => c.rawSubject.startsWith('docs:'));
+    assert.equal(docCommit.cleanTitle, '更新使用文档');
+    assert.equal(docCommit.inferredCategory, '文档编写');
+
+    const featCommit = gitRes.data.commits.find((c) => c.rawSubject.startsWith('feat(store):'));
+    assert.equal(featCommit.cleanTitle, '支持任务备注字段');
+    assert.equal(featCommit.inferredCategory, '迭代开发');
+    assert.equal(featCommit.note, '补充多行备注说明');
+
+    // 3. 批量导入为已完成任务 + 二次导入自动去重
+    const proj = (
+      await invokeRoute('POST', '/hpyer-personal-workspace/api/projects', {
+        name: 'Sample Repo',
+        repoPath: repoDir,
+      })
+    ).data.project;
+
+    const importPayload = gitRes.data.commits.map((c) => ({
+      hash: c.hash,
+      title: c.cleanTitle,
+      committedAt: c.committedAt,
+      category: c.inferredCategory,
+      note: c.note,
+    }));
+
+    const firstImport = await invokeRoute(
+      'POST',
+      `/hpyer-personal-workspace/api/projects/${proj.id}/import-commits`,
+      { commits: importPayload },
+      { id: proj.id },
+    );
+    assert.equal(firstImport.statusCode, 201);
+    assert.equal(firstImport.data.importedCount, 2);
+    assert.equal(firstImport.data.skippedCount, 0);
+    assert.equal(firstImport.data.tasks[0].done, true);
+    assert.ok(firstImport.data.tasks[0].completedAt);
+
+    const secondImport = await invokeRoute(
+      'POST',
+      `/hpyer-personal-workspace/api/projects/${proj.id}/import-commits`,
+      { commits: importPayload },
+      { id: proj.id },
+    );
+    assert.equal(secondImport.data.importedCount, 0);
+    assert.equal(secondImport.data.skippedCount, 2);
+
+    // 4. 手动编辑与清空任务备注
+    const targetTask = firstImport.data.tasks[0];
+    const edited = await invokeRoute(
+      'PATCH',
+      `/hpyer-personal-workspace/api/tasks/${targetTask.id}`,
+      { note: '手动补充的新备注内容' },
+      { id: targetTask.id },
+    );
+    assert.equal(edited.statusCode, 200);
+    assert.equal(edited.data.task.note, '手动补充的新备注内容');
+
+    const cleared = await invokeRoute(
+      'PATCH',
+      `/hpyer-personal-workspace/api/tasks/${targetTask.id}`,
+      { note: '' },
+      { id: targetTask.id },
+    );
+    assert.equal(cleared.data.task.note, undefined);
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
