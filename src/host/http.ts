@@ -1,9 +1,7 @@
 import { execFile } from 'node:child_process';
-import fs from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
 import { promisify } from 'node:util';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { inspectLocalDirectory } from './directory.js';
 import { readRecentGitCommits } from './git.js';
 import { generateReport } from './report.js';
 import type {
@@ -534,54 +532,14 @@ export function registerWorkspaceRoutes(
     sendJson(res, 200, { supported: false, path: null });
   });
 
-  // 10. 检查拖放的本地目录信息（目录名 + 是否包含 .git 仓库）
+  // 10. 检查拖放的本地目录信息（目录名 + README 标题 + 是否包含 .git 仓库）
   mount('POST', '/api/inspect-directory', async (req, res) => {
     const body = await readJsonBody<{ path?: string }>(req);
     const rawPath = String(body.path ?? '').trim();
     if (!rawPath) throw new HttpError(400, 'path 不能为空');
 
-    const expanded =
-      rawPath === '~'
-        ? os.homedir()
-        : rawPath.startsWith('~/')
-          ? path.join(os.homedir(), rawPath.slice(2))
-          : rawPath;
-    const resolved = path.resolve(expanded);
-
-    try {
-      const stat = await fs.stat(resolved);
-      if (!stat.isDirectory()) {
-        sendJson(res, 200, {
-          exists: true,
-          isDirectory: false,
-          name: path.basename(resolved),
-          path: resolved,
-          isGitRepo: false,
-        });
-        return;
-      }
-
-      const isGitRepo = await fs
-        .access(path.join(resolved, '.git'))
-        .then(() => true)
-        .catch(() => false);
-
-      sendJson(res, 200, {
-        exists: true,
-        isDirectory: true,
-        name: path.basename(resolved),
-        path: resolved,
-        isGitRepo,
-      });
-    } catch {
-      sendJson(res, 200, {
-        exists: false,
-        isDirectory: false,
-        name: path.basename(resolved),
-        path: resolved,
-        isGitRepo: false,
-      });
-    }
+    const info = await inspectLocalDirectory(rawPath);
+    sendJson(res, 200, info);
   });
 
   // 11. 读取本地 Git 仓库近期提交记录
