@@ -1,0 +1,2931 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>我的工作台 — DSH Bento Dashboard 交互原型 v4</title>
+  <style>
+    /* =========================================================================
+       1. 模拟 DSH 宿主主题变量 (--dsw-alias-*)
+       ========================================================================= */
+    :root,
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --dsw-alias-bg-canvas: #090b10;
+      --dsw-alias-bg-primary: #0d1017;
+      --dsw-alias-bg-secondary: #131824;
+      --dsw-alias-bg-card: rgba(20, 25, 38, 0.82);
+      --dsw-alias-bg-card-hover: rgba(28, 35, 54, 0.96);
+      --dsw-alias-bg-hover: rgba(255, 255, 255, 0.055);
+      --dsw-alias-bg-active: rgba(99, 102, 241, 0.18);
+      --dsw-alias-bg-elevated: #141926;
+      --dsw-alias-text-primary: #f1f5f9;
+      --dsw-alias-text-secondary: #94a3b8;
+      --dsw-alias-text-tertiary: #64748b;
+      --dsw-alias-border-primary: rgba(148, 163, 184, 0.16);
+      --dsw-alias-border-strong: rgba(148, 163, 184, 0.34);
+      --dsw-alias-border-subtle: rgba(148, 163, 184, 0.09);
+      --dsw-alias-brand-primary: #6366f1;
+      --dsw-alias-brand-secondary: #22d3ee;
+      --dsw-alias-brand-hover: #818cf8;
+      --dsw-alias-brand-soft: rgba(99, 102, 241, 0.18);
+      --dsw-alias-success: #34d399;
+      --dsw-alias-success-soft: rgba(52, 211, 153, 0.15);
+      --dsw-alias-warning: #fbbf24;
+      --dsw-alias-warning-soft: rgba(251, 191, 36, 0.15);
+      --dsw-alias-danger: #f87171;
+      --dsw-alias-danger-soft: rgba(248, 113, 113, 0.15);
+      --dsw-alias-purple: #a78bfa;
+      --dsw-alias-purple-soft: rgba(167, 139, 250, 0.15);
+      --dsw-alias-shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.28);
+      --dsw-alias-shadow-md: 0 18px 44px rgba(0, 0, 0, 0.58);
+      --dsw-alias-glow: 0 0 24px rgba(99, 102, 241, 0.24);
+      --dsw-alias-overlay: rgba(4, 6, 12, 0.65);
+      --hpw-aurora: radial-gradient(60% 38% at 14% 0%, rgba(99, 102, 241, 0.20) 0%, transparent 70%),
+                    radial-gradient(45% 32% at 88% 4%, rgba(34, 211, 238, 0.14) 0%, transparent 72%);
+      --hpw-add-bg: rgba(99, 102, 241, 0.14);
+      --hpw-add-border: rgba(129, 140, 248, 0.48);
+      --hpw-tooltip-bg: #1e2538;
+      --hpw-tooltip-text: #f8fafc;
+      --hpw-tooltip-border: rgba(148, 163, 184, 0.28);
+    }
+
+    [data-theme="light"] {
+      color-scheme: light;
+      --dsw-alias-bg-canvas: #eef2f8;
+      --dsw-alias-bg-primary: #f5f7fc;
+      --dsw-alias-bg-secondary: #ffffff;
+      --dsw-alias-bg-card: rgba(255, 255, 255, 0.92);
+      --dsw-alias-bg-card-hover: #ffffff;
+      --dsw-alias-bg-hover: rgba(15, 23, 42, 0.045);
+      --dsw-alias-bg-active: rgba(79, 70, 229, 0.10);
+      --dsw-alias-bg-elevated: #ffffff;
+      --dsw-alias-text-primary: #0f172a;
+      --dsw-alias-text-secondary: #475569;
+      --dsw-alias-text-tertiary: #94a3b8;
+      --dsw-alias-border-primary: rgba(15, 23, 42, 0.10);
+      --dsw-alias-border-strong: rgba(15, 23, 42, 0.22);
+      --dsw-alias-border-subtle: rgba(15, 23, 42, 0.06);
+      --dsw-alias-brand-primary: #4f46e5;
+      --dsw-alias-brand-secondary: #0891b2;
+      --dsw-alias-brand-hover: #4338ca;
+      --dsw-alias-brand-soft: rgba(79, 70, 229, 0.10);
+      --dsw-alias-success: #059669;
+      --dsw-alias-success-soft: rgba(5, 150, 105, 0.11);
+      --dsw-alias-warning: #d97706;
+      --dsw-alias-warning-soft: rgba(217, 119, 6, 0.11);
+      --dsw-alias-danger: #dc2626;
+      --dsw-alias-danger-soft: rgba(220, 38, 38, 0.10);
+      --dsw-alias-purple: #7c3aed;
+      --dsw-alias-purple-soft: rgba(124, 58, 237, 0.10);
+      --dsw-alias-shadow-sm: 0 2px 10px rgba(15, 23, 42, 0.045);
+      --dsw-alias-shadow-md: 0 18px 42px rgba(15, 23, 42, 0.16);
+      --dsw-alias-glow: 0 6px 20px rgba(79, 70, 229, 0.20);
+      --dsw-alias-overlay: rgba(15, 23, 42, 0.30);
+      --hpw-aurora: radial-gradient(58% 36% at 12% 0%, rgba(99, 102, 241, 0.12) 0%, transparent 70%),
+                    radial-gradient(45% 30% at 88% 4%, rgba(6, 182, 212, 0.10) 0%, transparent 72%);
+      --hpw-add-bg: rgba(79, 70, 229, 0.07);
+      --hpw-add-border: rgba(79, 70, 229, 0.38);
+      --hpw-tooltip-bg: #0f172a;
+      --hpw-tooltip-text: #f8fafc;
+      --hpw-tooltip-border: rgba(15, 23, 42, 0.2);
+    }
+
+    * { box-sizing: border-box; }
+
+    /* 全页面统一极细滚动条（与任务列表保持一致：5px 透明轨道 + 柔和圆角滑块） */
+    .hpw-project-strip::-webkit-scrollbar,
+    .hpw-panel-scroll::-webkit-scrollbar,
+    .hpw-select-menu::-webkit-scrollbar,
+    .hpw-modal-body::-webkit-scrollbar,
+    .hpw-drawer-content::-webkit-scrollbar,
+    .hpw-md-editor::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+
+    .hpw-project-strip::-webkit-scrollbar-track,
+    .hpw-panel-scroll::-webkit-scrollbar-track,
+    .hpw-select-menu::-webkit-scrollbar-track,
+    .hpw-modal-body::-webkit-scrollbar-track,
+    .hpw-drawer-content::-webkit-scrollbar-track,
+    .hpw-md-editor::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .hpw-project-strip::-webkit-scrollbar-thumb,
+    .hpw-panel-scroll::-webkit-scrollbar-thumb,
+    .hpw-select-menu::-webkit-scrollbar-thumb,
+    .hpw-modal-body::-webkit-scrollbar-thumb,
+    .hpw-drawer-content::-webkit-scrollbar-thumb,
+    .hpw-md-editor::-webkit-scrollbar-thumb {
+      background: var(--dsw-alias-border-strong);
+      border-radius: 999px;
+    }
+
+    .hpw-project-strip::-webkit-scrollbar-thumb:hover,
+    .hpw-panel-scroll::-webkit-scrollbar-thumb:hover,
+    .hpw-select-menu::-webkit-scrollbar-thumb:hover,
+    .hpw-modal-body::-webkit-scrollbar-thumb:hover,
+    .hpw-drawer-content::-webkit-scrollbar-thumb:hover,
+    .hpw-md-editor::-webkit-scrollbar-thumb:hover {
+      background: var(--dsw-alias-text-tertiary);
+    }
+
+    .hpw-project-strip::-webkit-scrollbar-corner,
+    .hpw-panel-scroll::-webkit-scrollbar-corner,
+    .hpw-select-menu::-webkit-scrollbar-corner,
+    .hpw-modal-body::-webkit-scrollbar-corner,
+    .hpw-drawer-content::-webkit-scrollbar-corner,
+    .hpw-md-editor::-webkit-scrollbar-corner {
+      background: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      font-size: 14px;
+      color: var(--dsw-alias-text-primary);
+      background: var(--dsw-alias-bg-canvas);
+      -webkit-font-smoothing: antialiased;
+      overflow: hidden;
+    }
+
+    /* =========================================================================
+       2. 模拟 DSH 宿主外框
+       ========================================================================= */
+    .dsh-mock-frame {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+    }
+
+    .dsh-mock-sidebar {
+      width: 210px;
+      flex-shrink: 0;
+      background: var(--dsw-alias-bg-secondary);
+      border-right: 1px solid var(--dsw-alias-border-primary);
+      display: flex;
+      flex-direction: column;
+      padding: 14px 10px;
+      gap: 4px;
+      user-select: none;
+    }
+
+    .dsh-mock-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px 14px;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--dsw-alias-text-secondary);
+    }
+
+    .dsh-mock-brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--dsw-alias-brand-primary), var(--dsw-alias-brand-secondary));
+      box-shadow: 0 0 10px var(--dsw-alias-brand-primary);
+    }
+
+    .dsh-mock-nav-item {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 11px;
+      border-radius: 9px;
+      font-size: 13px;
+      color: var(--dsw-alias-text-secondary);
+      cursor: pointer;
+    }
+
+    .dsh-mock-nav-item.is-active {
+      background: var(--dsw-alias-bg-active);
+      color: var(--dsw-alias-text-primary);
+      font-weight: 600;
+      border: 1px solid rgba(99, 102, 241, 0.28);
+    }
+
+    .dsh-mock-nav-item.is-muted { opacity: 0.58; cursor: default; }
+
+    .dsh-mock-nav-badge {
+      margin-left: auto;
+      font-size: 11px;
+      line-height: 1;
+      padding: 3px 7px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, var(--dsw-alias-brand-primary), var(--dsw-alias-brand-secondary));
+      color: #ffffff;
+      font-weight: 700;
+    }
+
+    .dsh-mock-footer {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--dsw-alias-border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .dsh-mock-proto-label {
+      font-size: 10.5px;
+      color: var(--dsw-alias-text-tertiary);
+      padding: 0 8px 2px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+
+    .dsh-mock-ctrl-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--dsw-alias-border-primary);
+      border-radius: 8px;
+      background: var(--dsw-alias-bg-card);
+      color: var(--dsw-alias-text-primary);
+      font-size: 12px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+    }
+
+    .dsh-mock-ctrl-btn:hover {
+      border-color: var(--dsw-alias-border-strong);
+      background: var(--dsw-alias-bg-card-hover);
+    }
+
+    .dsh-mock-main {
+      flex: 1;
+      min-width: 0;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    @media (max-width: 980px) {
+      .dsh-mock-sidebar { display: none; }
+    }
+
+    /* =========================================================================
+       3. 插件私有样式 (.hpw-*) — 全视口锁高 Bento Dashboard
+       ========================================================================= */
+    .hpw-shell {
+      position: relative;
+      flex: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--dsw-alias-bg-primary);
+      background-image: var(--hpw-aurora);
+      overflow: hidden;
+    }
+
+    .hpw-viewport {
+      flex: 1;
+      min-height: 0;
+      padding: 16px 22px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-width: 1380px;
+      width: 100%;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+
+    /* 通用按钮 */
+    .hpw-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 32px;
+      padding: 0 13px;
+      border-radius: 8px;
+      border: 1px solid var(--dsw-alias-border-primary);
+      background: var(--dsw-alias-bg-card);
+      color: var(--dsw-alias-text-primary);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .hpw-btn:hover:not(:disabled) {
+      border-color: var(--dsw-alias-border-strong);
+      background: var(--dsw-alias-bg-card-hover);
+    }
+
+    .hpw-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .hpw-btn-primary {
+      border: 1px solid transparent;
+      background: linear-gradient(135deg, var(--dsw-alias-brand-primary), #4f46e5 55%, var(--dsw-alias-brand-secondary));
+      color: #ffffff;
+      font-weight: 600;
+      box-shadow: var(--dsw-alias-glow);
+    }
+
+    .hpw-btn-primary:hover:not(:disabled) {
+      border-color: transparent;
+      background: linear-gradient(135deg, var(--dsw-alias-brand-hover), var(--dsw-alias-brand-primary) 55%, var(--dsw-alias-brand-secondary));
+      color: #ffffff;
+      filter: brightness(1.06);
+      box-shadow: 0 4px 24px rgba(99, 102, 241, 0.36);
+    }
+
+    /* 项目栏统一高度与圆角的分段筛选组 + 新建按钮 */
+    .hpw-proj-toolbar-group {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--dsw-alias-bg-card);
+      border: 1px solid var(--dsw-alias-border-primary);
+      gap: 2px;
+    }
+
+    .hpw-proj-seg-btn {
+      height: 22px;
+      padding: 0 10px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--dsw-alias-text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+
+    .hpw-proj-seg-btn:hover {
+      color: var(--dsw-alias-text-primary);
+      background: var(--dsw-alias-bg-hover);
+    }
+
+    .hpw-proj-seg-btn.is-active {
+      background: var(--dsw-alias-brand-soft);
+      color: var(--dsw-alias-brand-hover);
+      font-weight: 600;
+    }
+
+    .hpw-proj-toolbar-sep {
+      width: 1px;
+      height: 16px;
+      background: var(--dsw-alias-border-primary);
+      margin: 0 2px;
+    }
+
+    .hpw-btn-accent-soft {
+      height: 28px;
+      padding: 0 11px;
+      border-radius: 8px;
+      border: 1px solid var(--hpw-add-border);
+      background: var(--hpw-add-bg);
+      color: var(--dsw-alias-brand-hover);
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .hpw-btn-accent-soft:hover:not(:disabled) {
+      border-color: var(--dsw-alias-brand-primary);
+      background: var(--dsw-alias-brand-soft);
+      color: var(--dsw-alias-text-primary);
+    }
+
+    /* 统一封装下拉组件 (HpwSelect) */
+    .hpw-select-trigger {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      height: 32px;
+      padding: 0 11px;
+      border-radius: 8px;
+      border: 1px solid var(--dsw-alias-border-primary);
+      background: var(--dsw-alias-bg-card);
+      color: var(--dsw-alias-text-primary);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+      white-space: nowrap;
+      max-width: 100%;
+    }
+
+    .hpw-select-trigger:hover {
+      border-color: var(--dsw-alias-border-strong);
+      background: var(--dsw-alias-bg-card-hover);
+    }
+
+    .hpw-select-trigger.is-open {
+      border-color: var(--dsw-alias-brand-primary);
+      box-shadow: 0 0 0 2px var(--dsw-alias-brand-soft);
+    }
+
+    .hpw-select-trigger.is-compact {
+      height: 27px;
+      padding: 0 9px;
+      border-radius: 7px;
+      background: var(--dsw-alias-bg-secondary);
+      font-size: 12px;
+      max-width: 148px;
+    }
+
+    .hpw-select-trigger.is-pill {
+      height: 25px;
+      padding: 0 10px;
+      border-radius: 999px;
+      border-color: transparent;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .hpw-select-trigger.is-pill.status-active { background: var(--dsw-alias-success-soft); color: var(--dsw-alias-success); }
+    .hpw-select-trigger.is-pill.status-paused { background: var(--dsw-alias-warning-soft); color: var(--dsw-alias-warning); }
+    .hpw-select-trigger.is-pill.status-done   { background: var(--dsw-alias-bg-hover); color: var(--dsw-alias-text-secondary); }
+
+    .hpw-select-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .hpw-select-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .hpw-select-caret {
+      font-size: 10px;
+      opacity: 0.7;
+      flex-shrink: 0;
+      transition: transform 0.14s ease;
+    }
+
+    .hpw-select-trigger.is-open .hpw-select-caret {
+      transform: rotate(180deg);
+    }
+
+    .hpw-select-menu {
+      position: fixed;
+      z-index: 95;
+      min-width: 148px;
+      max-width: 260px;
+      max-height: 260px;
+      overflow-y: auto;
+      padding: 5px;
+      border-radius: 10px;
+      background: var(--dsw-alias-bg-elevated);
+      border: 1px solid var(--dsw-alias-border-strong);
+      box-shadow: var(--dsw-alias-shadow-md);
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .hpw-select-menu.is-open {
+      display: flex;
+      animation: hpwPopIn 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: top center;
+    }
+
+    .hpw-select-option {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 7px 9px;
+      border: none;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--dsw-alias-text-primary);
+      font-size: 12.5px;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.12s ease;
+      width: 100%;
+    }
+
+    .hpw-select-option:hover {
+      background: var(--dsw-alias-bg-hover);
+    }
+
+    .hpw-select-option.is-active {
+      background: var(--dsw-alias-brand-soft);
+      color: var(--dsw-alias-brand-hover);
+      font-weight: 600;
+    }
+
+    .hpw-select-option-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .hpw-btn-ghost {
+      border-color: transparent;
+      background: transparent;
+      color: var(--dsw-alias-text-secondary);
+    }
+
+    .hpw-btn-ghost:hover:not(:disabled) {
+      border-color: transparent;
+      background: var(--dsw-alias-bg-hover);
+      color: var(--dsw-alias-text-primary);
+    }
+
+    .hpw-btn-sm {
+      height: 26px;
+      padding: 0 10px;
+      font-size: 12px;
+      border-radius: 7px;
+    }
+
+    .hpw-btn-icon {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+    }
+
+    .hpw-btn-icon-lg {
+      width: 32px;
+      height: 32px;
+      padding: 0;
+    }
+
+    /* 顶部英雄栏 */
+    .hpw-hero {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .hpw-hero-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hpw-hero-date {
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--dsw-alias-text-secondary);
+    }
+
+    .hpw-hero-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Bento 卡片基础 */
+    .hpw-card {
+      background: var(--dsw-alias-bg-card);
+      border: 1px solid var(--dsw-alias-border-primary);
+      border-radius: 13px;
+      box-shadow: var(--dsw-alias-shadow-sm);
+      backdrop-filter: blur(12px);
+      transition: border-color 0.16s ease, box-shadow 0.16s ease, background 0.16s ease;
+    }
+
+    /* 1. KPI 四联卡 */
+    .hpw-kpi-grid {
+      flex-shrink: 0;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .hpw-kpi-card {
+      padding: 13px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      min-height: 106px;
+    }
+
+    .hpw-kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .hpw-kpi-label { font-size: 12px; font-weight: 600; color: var(--dsw-alias-text-secondary); }
+
+    .hpw-kpi-pill {
+      font-size: 10.5px;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--dsw-alias-brand-soft);
+      color: var(--dsw-alias-brand-hover);
+      font-weight: 600;
+    }
+    .hpw-kpi-pill.is-success { background: var(--dsw-alias-success-soft); color: var(--dsw-alias-success); }
+    .hpw-kpi-pill.is-purple  { background: var(--dsw-alias-purple-soft); color: var(--dsw-alias-purple); }
+
+    .hpw-kpi-main { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .hpw-kpi-num { font-size: 25px; font-weight: 700; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1.1; }
+    .hpw-kpi-sub { font-size: 11.5px; color: var(--dsw-alias-text-tertiary); margin-top: 3px; }
+
+    .hpw-ring-wrap { position: relative; width: 50px; height: 50px; flex-shrink: 0; }
+    .hpw-ring-wrap svg { transform: rotate(-90deg); }
+    .hpw-ring-text { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; }
+
+    .hpw-bars { display: flex; align-items: flex-end; gap: 6px; height: 48px; }
+    .hpw-bar-col { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; cursor: default; }
+    .hpw-bar-track { width: 100%; flex: 1; display: flex; align-items: flex-end; background: var(--dsw-alias-bg-hover); border-radius: 4px; overflow: hidden; }
+    .hpw-bar-fill { width: 100%; border-radius: 4px; background: rgba(148, 163, 184, 0.35); min-height: 4px; transition: height 0.28s ease; }
+    .hpw-bar-col.is-today .hpw-bar-fill { background: linear-gradient(180deg, var(--dsw-alias-brand-secondary), var(--dsw-alias-brand-primary)); }
+    .hpw-bar-day { font-size: 10px; color: var(--dsw-alias-text-tertiary); }
+    .hpw-bar-col.is-today .hpw-bar-day { color: var(--dsw-alias-brand-secondary); font-weight: 700; }
+
+    .hpw-mix-bar { display: flex; height: 9px; border-radius: 999px; overflow: hidden; background: var(--dsw-alias-bg-hover); gap: 2px; }
+    .hpw-mix-seg { height: 100%; border-radius: 2px; transition: width 0.3s ease; }
+    .hpw-mix-legend { display: flex; flex-wrap: wrap; gap: 6px 10px; font-size: 11px; color: var(--dsw-alias-text-secondary); }
+    .hpw-mix-item { display: inline-flex; align-items: center; gap: 4px; }
+    .hpw-mix-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+
+    /* 2. 单行紧凑项目轨道（按钮重排 + 虚线占位框拖拽） */
+    .hpw-project-section {
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .hpw-section-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hpw-section-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hpw-section-heading {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--dsw-alias-text-secondary);
+    }
+
+    .hpw-section-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hpw-drag-hint {
+      font-size: 11.5px;
+      color: var(--dsw-alias-text-tertiary);
+      user-select: none;
+    }
+
+    .hpw-project-strip {
+      display: flex;
+      gap: 10px;
+      overflow-x: auto;
+      padding: 2px 2px 6px;
+      scroll-behavior: smooth;
+      min-height: 82px;
+      align-items: stretch;
+    }
+
+    .hpw-proj-card {
+      flex: 0 0 202px;
+      padding: 10px 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+      position: relative;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .hpw-proj-card::before {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 2.5px;
+      background: transparent;
+    }
+    .hpw-proj-card.status-active::before { background: linear-gradient(90deg, var(--dsw-alias-brand-primary), var(--dsw-alias-brand-secondary)); }
+    .hpw-proj-card.status-paused::before { background: var(--dsw-alias-warning); }
+    .hpw-proj-card.status-done::before   { background: var(--dsw-alias-text-tertiary); }
+
+    .hpw-proj-card:hover { border-color: var(--dsw-alias-border-strong); background: var(--dsw-alias-bg-card-hover); }
+    .hpw-proj-card.is-selected {
+      border-color: var(--dsw-alias-brand-primary);
+      background: var(--dsw-alias-bg-active);
+      box-shadow: var(--dsw-alias-glow);
+    }
+
+    /* 拖拽原卡片收起 + 虚线占位框 (修复 #3) */
+    .hpw-proj-card.is-drag-source {
+      display: none;
+    }
+
+    .hpw-proj-placeholder {
+      flex: 0 0 202px;
+      border-radius: 13px;
+      border: 2px dashed var(--dsw-alias-brand-primary);
+      background: var(--dsw-alias-brand-soft);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--dsw-alias-brand-hover);
+      pointer-events: none;
+    }
+
+    .hpw-proj-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .hpw-proj-name-wrap { display: flex; align-items: center; gap: 5px; min-width: 0; }
+    .hpw-drag-handle { color: var(--dsw-alias-text-tertiary); font-size: 11px; cursor: grab; flex-shrink: 0; opacity: 0.6; }
+    .hpw-proj-card:hover .hpw-drag-handle { opacity: 1; }
+    .hpw-proj-name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .hpw-progress-track { height: 4px; border-radius: 999px; background: var(--dsw-alias-bg-hover); overflow: hidden; }
+    .hpw-progress-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--dsw-alias-brand-primary), var(--dsw-alias-brand-secondary)); transition: width 0.25s ease; }
+    .hpw-proj-foot { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--dsw-alias-text-tertiary); gap: 6px; }
+
+    /* 3. 下半区：等高锁高 + 内部独立滚动 */
+    .hpw-main-grid {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
+      gap: 14px;
+      overflow: hidden;
+    }
+
+    .hpw-panel {
+      height: 100%;
+      min-height: 0;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow: hidden;
+    }
+
+    .hpw-panel-header {
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hpw-panel-title-group { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .hpw-panel-title { margin: 0; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .hpw-panel-scroll {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      scrollbar-gutter: stable;
+      padding-right: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .hpw-status-select {
+      appearance: none; height: 24px; padding: 0 20px 0 9px; border-radius: 999px; border: 1px solid transparent;
+      font-size: 11px; font-weight: 600; cursor: pointer; outline: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='11' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 6px center;
+    }
+    .hpw-status-select.is-active { background-color: var(--dsw-alias-success-soft); color: var(--dsw-alias-success); }
+    .hpw-status-select.is-paused { background-color: var(--dsw-alias-warning-soft); color: var(--dsw-alias-warning); }
+    .hpw-status-select.is-done   { background-color: var(--dsw-alias-bg-hover); color: var(--dsw-alias-text-secondary); }
+
+    .hpw-repo-chip {
+      display: inline-flex; align-items: center; gap: 5px; height: 27px; padding: 0 9px; border-radius: 7px;
+      border: 1px dashed var(--dsw-alias-border-strong); background: var(--dsw-alias-bg-hover);
+      color: var(--dsw-alias-text-secondary);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px; cursor: pointer; max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .hpw-repo-chip:hover { border-style: solid; border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-text-primary); }
+
+    .hpw-quick-add-box {
+      flex-shrink: 0; display: flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px;
+      border-radius: 10px; border: 1px solid var(--dsw-alias-border-primary); background: var(--dsw-alias-bg-primary);
+      transition: all 0.15s ease;
+    }
+    .hpw-quick-add-box:focus-within { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 3px var(--dsw-alias-brand-soft); }
+
+    .hpw-quick-select {
+      height: 27px; padding: 0 7px; border-radius: 6px; border: 1px solid var(--dsw-alias-border-primary);
+      background: var(--dsw-alias-bg-secondary); color: var(--dsw-alias-text-primary); font-size: 12px; max-width: 130px; outline: none;
+    }
+    .hpw-quick-add-input { flex: 1; min-width: 0; height: 32px; border: none; background: transparent; color: var(--dsw-alias-text-primary); font-size: 13.5px; outline: none; }
+    .hpw-quick-add-input::placeholder { color: var(--dsw-alias-text-tertiary); }
+
+    .hpw-task-group { display: flex; flex-direction: column; gap: 6px; }
+    .hpw-group-toggle { display: inline-flex; align-items: center; gap: 6px; border: none; background: transparent; color: var(--dsw-alias-text-secondary); font-size: 12px; font-weight: 600; cursor: pointer; padding: 0; width: fit-content; }
+    .hpw-task-list { display: flex; flex-direction: column; gap: 4px; }
+
+    .hpw-task-item {
+      display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 9px;
+      border: 1px solid transparent; background: var(--dsw-alias-bg-hover); transition: all 0.14s ease;
+    }
+    .hpw-task-item:hover { border-color: var(--dsw-alias-border-primary); background: var(--dsw-alias-bg-card-hover); }
+
+    .hpw-checkbox {
+      width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--dsw-alias-text-tertiary);
+      background: transparent; display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; flex-shrink: 0; padding: 0; color: transparent; transition: all 0.14s ease;
+    }
+    .hpw-checkbox:hover { border-color: var(--dsw-alias-brand-secondary); background: var(--dsw-alias-brand-soft); }
+    .hpw-checkbox.is-checked { border-color: transparent; background: linear-gradient(135deg, var(--dsw-alias-brand-primary), var(--dsw-alias-brand-secondary)); color: #ffffff; }
+
+    .hpw-task-content { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .hpw-task-title { font-size: 13.5px; line-height: 1.4; color: var(--dsw-alias-text-primary); word-break: break-word; }
+    .hpw-task-item.is-done { opacity: 0.7; }
+    .hpw-task-item.is-done .hpw-task-title { color: var(--dsw-alias-text-tertiary); text-decoration: line-through; }
+
+    .hpw-cat-badge { font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; border: 1px solid transparent; white-space: nowrap; }
+    .hpw-proj-tag { font-size: 10.5px; padding: 2px 7px; border-radius: 999px; background: var(--dsw-alias-bg-primary); border: 1px solid var(--dsw-alias-border-primary); color: var(--dsw-alias-text-secondary); white-space: nowrap; }
+    .hpw-task-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+    .hpw-task-time { font-size: 11px; color: var(--dsw-alias-text-tertiary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    .hpw-task-delete {
+      opacity: 0; width: 22px; height: 22px; border-radius: 6px; border: none; background: transparent;
+      color: var(--dsw-alias-text-tertiary); cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .hpw-task-item:hover .hpw-task-delete { opacity: 1; }
+    .hpw-task-delete:hover { background: var(--dsw-alias-danger-soft); color: var(--dsw-alias-danger); }
+
+    .hpw-filter-pills { display: flex; gap: 5px; flex-wrap: wrap; }
+    .hpw-filter-pill {
+      height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-primary);
+      background: transparent; color: var(--dsw-alias-text-secondary); font-size: 12px; cursor: pointer;
+    }
+    .hpw-filter-pill.is-active { border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-brand-soft); color: var(--dsw-alias-brand-hover); font-weight: 600; }
+
+    .hpw-archive-item {
+      padding: 11px 12px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-primary);
+      background: var(--dsw-alias-bg-hover); cursor: pointer; display: flex; flex-direction: column; gap: 5px; transition: all 0.14s ease;
+    }
+    .hpw-archive-item:hover { border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-card-hover); }
+    .hpw-archive-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .hpw-archive-title { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .hpw-period-badge { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 999px; flex-shrink: 0; }
+    .hpw-period-badge.p-day   { background: var(--dsw-alias-brand-soft); color: var(--dsw-alias-brand-hover); }
+    .hpw-period-badge.p-week  { background: var(--dsw-alias-success-soft); color: var(--dsw-alias-success); }
+    .hpw-period-badge.p-month { background: var(--dsw-alias-purple-soft); color: var(--dsw-alias-purple); }
+    .hpw-period-badge.p-quarter, .hpw-period-badge.p-half_year, .hpw-period-badge.p-year { background: var(--dsw-alias-warning-soft); color: var(--dsw-alias-warning); }
+    .hpw-archive-meta { display: flex; justify-content: space-between; font-size: 11px; color: var(--dsw-alias-text-tertiary); }
+
+    .hpw-rollup-shortcuts { flex-shrink: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; padding-top: 10px; border-top: 1px solid var(--dsw-alias-border-subtle); }
+    .hpw-rollup-btn {
+      padding: 7px 6px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-primary);
+      background: var(--dsw-alias-bg-primary); color: var(--dsw-alias-text-primary); font-size: 12px; font-weight: 500;
+      cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; transition: all 0.14s ease;
+    }
+    .hpw-rollup-btn:hover { border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-brand-soft); color: var(--dsw-alias-brand-hover); }
+    .hpw-rollup-btn span:last-child { font-size: 10px; color: var(--dsw-alias-text-tertiary); }
+
+    .hpw-empty { padding: 24px 14px; text-align: center; color: var(--dsw-alias-text-tertiary); font-size: 12.5px; border: 1px dashed var(--dsw-alias-border-primary); border-radius: 9px; }
+
+    .hpw-input {
+      width: 100%; height: 32px; padding: 0 10px; border-radius: 7px;
+      border: 1px solid var(--dsw-alias-border-primary); background: var(--dsw-alias-bg-primary);
+      color: var(--dsw-alias-text-primary); font-size: 13px; outline: none;
+    }
+    .hpw-input:focus { border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 2px var(--dsw-alias-brand-soft); }
+    .hpw-input-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; }
+
+    /* =========================================================================
+       4. 通用弹窗 Modal + 可复用配色组件 Popover (修复 #2)
+       ========================================================================= */
+    .hpw-modal-backdrop {
+      position: absolute; inset: 0; background: var(--dsw-alias-overlay); backdrop-filter: blur(4px);
+      display: none; align-items: center; justify-content: center; z-index: 40; padding: 16px;
+    }
+    .hpw-modal-backdrop.is-open { display: flex; animation: hpwFadeIn 0.16s ease; }
+
+    .hpw-modal {
+      width: 100%; max-width: 460px; background: var(--dsw-alias-bg-elevated);
+      border: 1px solid var(--dsw-alias-border-strong); border-radius: 14px;
+      box-shadow: var(--dsw-alias-shadow-md); overflow: hidden; display: flex; flex-direction: column;
+      animation: hpwModalIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .hpw-modal-head { padding: 14px 18px; border-bottom: 1px solid var(--dsw-alias-border-primary); display: flex; align-items: center; justify-content: space-between; font-size: 14.5px; font-weight: 700; }
+    .hpw-modal-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; max-height: 68vh; overflow-y: auto; }
+    .hpw-modal-foot { padding: 12px 18px; border-top: 1px solid var(--dsw-alias-border-subtle); display: flex; justify-content: flex-end; gap: 8px; background: var(--dsw-alias-bg-primary); }
+    .hpw-field { display: flex; flex-direction: column; gap: 6px; }
+    .hpw-field label { font-size: 12px; font-weight: 600; color: var(--dsw-alias-text-secondary); }
+
+    .hpw-cat-manage-list { display: flex; flex-direction: column; gap: 6px; }
+    .hpw-cat-row {
+      display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px;
+      background: var(--dsw-alias-bg-hover); border: 1px solid var(--dsw-alias-border-subtle);
+    }
+
+    /* 配色触发按钮（全圆点风格，与外部分类/状态圆点统一） */
+    .hpw-color-trigger {
+      width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--dsw-alias-border-strong);
+      background: var(--dsw-alias-bg-primary); padding: 3px; cursor: pointer; flex-shrink: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: border-color 0.14s ease, transform 0.14s ease;
+    }
+    .hpw-color-trigger:hover { border-color: var(--dsw-alias-brand-primary); transform: scale(1.08); }
+    .hpw-color-trigger-dot { width: 100%; height: 100%; border-radius: 50%; }
+
+    /* 独立可复用配色浮层组件 */
+    .hpw-color-popover {
+      position: fixed;
+      z-index: 80;
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: var(--dsw-alias-bg-elevated);
+      border: 1px solid var(--dsw-alias-border-strong);
+      box-shadow: var(--dsw-alias-shadow-md);
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .hpw-color-popover.is-open {
+      display: flex;
+      animation: hpwPopIn 0.14s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hpw-color-popover-title { font-size: 11px; font-weight: 600; color: var(--dsw-alias-text-tertiary); }
+
+    .hpw-color-swatches { display: flex; gap: 7px; align-items: center; }
+    .hpw-swatch {
+      width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; padding: 0;
+      transition: transform 0.12s ease;
+    }
+    .hpw-swatch:hover { transform: scale(1.14); }
+    .hpw-swatch.is-selected { border-color: var(--dsw-alias-text-primary); transform: scale(1.12); }
+
+    /* 自定义调色盘按钮 */
+    .hpw-swatch-custom {
+      position: relative;
+      width: 22px; height: 22px; border-radius: 50%;
+      background: conic-gradient(#ef4444, #f59e0b, #10b981, #06b6d4, #6366f1, #ec4899, #ef4444);
+      border: 2px solid var(--dsw-alias-border-strong);
+      cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      overflow: hidden;
+    }
+    .hpw-swatch-custom input[type="color"] {
+      position: absolute; inset: -6px; opacity: 0; cursor: pointer; width: 34px; height: 34px;
+    }
+
+    .hpw-notice-box {
+      padding: 8px 11px; border-radius: 8px; background: var(--dsw-alias-brand-soft);
+      border: 1px solid rgba(99, 102, 241, 0.24); font-size: 11.5px; color: var(--dsw-alias-text-secondary); line-height: 1.5;
+    }
+
+    /* =========================================================================
+       5. 报告抽屉
+       ========================================================================= */
+    .hpw-drawer-backdrop {
+      position: absolute; inset: 0; background: var(--dsw-alias-overlay); opacity: 0; pointer-events: none;
+      transition: opacity 0.2s ease; z-index: 25; backdrop-filter: blur(3px);
+    }
+    .hpw-drawer-backdrop.is-open { opacity: 1; pointer-events: auto; }
+
+    .hpw-drawer {
+      position: absolute; top: 0; right: 0; bottom: 0; width: 560px; max-width: 100%;
+      background: var(--dsw-alias-bg-elevated); border-left: 1px solid var(--dsw-alias-border-strong);
+      box-shadow: var(--dsw-alias-shadow-md); transform: translateX(100%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1); z-index: 35; display: flex; flex-direction: column;
+    }
+    .hpw-drawer.is-open { transform: translateX(0); }
+    .hpw-drawer-header { height: 52px; padding: 0 20px; border-bottom: 1px solid var(--dsw-alias-border-primary); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+    .hpw-drawer-title { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .hpw-drawer-meta { padding: 12px 20px; border-bottom: 1px solid var(--dsw-alias-border-subtle); background: var(--dsw-alias-bg-primary); display: flex; flex-direction: column; gap: 9px; flex-shrink: 0; }
+    .hpw-period-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .hpw-period-tab { height: 26px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-primary); background: var(--dsw-alias-bg-card); color: var(--dsw-alias-text-secondary); font-size: 12px; cursor: pointer; }
+    .hpw-period-tab.is-active { border-color: var(--dsw-alias-brand-primary); background: var(--dsw-alias-brand-soft); color: var(--dsw-alias-brand-hover); font-weight: 700; }
+    .hpw-trace-box { padding: 8px 11px; border-radius: 8px; border: 1px solid rgba(99, 102, 241, 0.25); background: var(--dsw-alias-brand-soft); font-size: 12px; line-height: 1.5; }
+    .hpw-trace-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+    .hpw-trace-chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--dsw-alias-bg-elevated); border: 1px solid var(--dsw-alias-border-primary); color: var(--dsw-alias-text-secondary); }
+    .hpw-drawer-toolbar { padding: 9px 20px; border-bottom: 1px solid var(--dsw-alias-border-subtle); display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-shrink: 0; }
+    .hpw-segmented { display: inline-flex; padding: 2px; border-radius: 8px; background: var(--dsw-alias-bg-primary); border: 1px solid var(--dsw-alias-border-primary); }
+    .hpw-segmented-btn { height: 25px; padding: 0 10px; border: none; border-radius: 6px; background: transparent; color: var(--dsw-alias-text-secondary); font-size: 12px; cursor: pointer; }
+    .hpw-segmented-btn.is-active { background: var(--dsw-alias-bg-card-hover); color: var(--dsw-alias-text-primary); font-weight: 600; }
+    .hpw-drawer-content { flex: 1; overflow-y: auto; padding: 16px 20px 24px; }
+    .hpw-md-preview { line-height: 1.65; font-size: 13.5px; }
+    .hpw-md-preview h1 { margin: 0 0 8px; font-size: 18px; }
+    .hpw-md-preview h2 { margin: 16px 0 8px; font-size: 14px; padding-bottom: 5px; border-bottom: 1px solid var(--dsw-alias-border-subtle); color: var(--dsw-alias-brand-hover); }
+    .hpw-md-preview h3 { margin: 10px 0 5px; font-size: 13px; }
+    .hpw-md-preview blockquote { margin: 0 0 12px; padding: 7px 11px; border-left: 3px solid var(--dsw-alias-brand-primary); background: var(--dsw-alias-bg-hover); border-radius: 0 6px 6px 0; color: var(--dsw-alias-text-secondary); font-size: 12px; }
+    .hpw-md-preview ul { margin: 0 0 8px; padding-left: 18px; }
+    .hpw-md-preview li { margin: 4px 0; }
+    .hpw-md-editor { width: 100%; height: 100%; min-height: 340px; padding: 13px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-primary); background: var(--dsw-alias-bg-primary); color: var(--dsw-alias-text-primary); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12.5px; line-height: 1.65; resize: none; outline: none; }
+    .hpw-drawer-footer { padding: 11px 20px; border-top: 1px solid var(--dsw-alias-border-primary); display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--dsw-alias-bg-primary); flex-shrink: 0; }
+
+    /* =========================================================================
+       6. 全局极速自定义 Tooltip (替代原生 title - 修复 #4)
+       ========================================================================= */
+    .hpw-tooltip {
+      position: fixed;
+      z-index: 120;
+      pointer-events: none;
+      max-width: 280px;
+      padding: 5px 9px;
+      border-radius: 7px;
+      background: var(--hpw-tooltip-bg);
+      color: var(--hpw-tooltip-text);
+      border: 1px solid var(--hpw-tooltip-border);
+      font-size: 11.5px;
+      font-weight: 500;
+      line-height: 1.4;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+      opacity: 0;
+      transform: translateY(3px) scale(0.97);
+      transition: opacity 0.1s ease, transform 0.1s ease;
+      white-space: normal;
+      word-break: break-word;
+    }
+    .hpw-tooltip.is-visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    /* Toast */
+    .hpw-toast {
+      position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%) translateY(16px);
+      opacity: 0; pointer-events: none; display: flex; align-items: center; gap: 10px;
+      padding: 9px 15px; border-radius: 9px; background: var(--dsw-alias-text-primary); color: var(--dsw-alias-bg-primary);
+      font-size: 13px; font-weight: 500; box-shadow: var(--dsw-alias-shadow-md); transition: all 0.18s ease; z-index: 60;
+    }
+    .hpw-toast.is-visible { opacity: 1; pointer-events: auto; transform: translateX(-50%) translateY(0); }
+    .hpw-toast-action { border: none; background: transparent; color: var(--dsw-alias-brand-secondary); font-weight: 700; font-size: 13px; cursor: pointer; padding: 0; }
+
+    /* =========================================================================
+       7. 交互微动效 Keyframes（新增/完成/删除/归档/KPI 反馈）
+       ========================================================================= */
+    @keyframes hpwFadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    @keyframes hpwModalIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.96); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes hpwPopIn {
+      from { opacity: 0; transform: translateY(-4px) scale(0.96); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes hpwProjEnter {
+      0%   { opacity: 0; transform: translateY(8px) scale(0.92); box-shadow: 0 0 0 0 rgba(99, 102, 241, 0.45); }
+      60%  { opacity: 1; transform: translateY(-2px) scale(1.02); box-shadow: 0 0 0 6px rgba(99, 102, 241, 0.14); }
+      100% { opacity: 1; transform: translateY(0) scale(1); box-shadow: var(--dsw-alias-glow); }
+    }
+
+    @keyframes hpwTaskEnter {
+      0%   { opacity: 0; transform: translateY(-10px) scale(0.985); background: var(--dsw-alias-brand-soft); }
+      55%  { opacity: 1; transform: translateY(0) scale(1); background: var(--dsw-alias-brand-soft); }
+      100% { opacity: 1; transform: translateY(0) scale(1); background: var(--dsw-alias-bg-hover); }
+    }
+
+    @keyframes hpwTaskDoneEnter {
+      0%   { opacity: 0; transform: translateX(-8px); background: var(--dsw-alias-success-soft); }
+      55%  { opacity: 0.9; transform: translateX(0); background: var(--dsw-alias-success-soft); }
+      100% { opacity: 0.7; transform: translateX(0); background: var(--dsw-alias-bg-hover); }
+    }
+
+    @keyframes hpwCheckPop {
+      0%   { transform: scale(1); box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.55); }
+      45%  { transform: scale(1.26); box-shadow: 0 0 0 7px rgba(52, 211, 153, 0); }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(52, 211, 153, 0); }
+    }
+
+    @keyframes hpwArchiveEnter {
+      0%   { opacity: 0; transform: translateY(-8px) scale(0.98); border-color: var(--dsw-alias-purple); box-shadow: 0 0 18px rgba(167, 139, 250, 0.28); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes hpwKpiBump {
+      0%   { transform: scale(1); }
+      40%  { transform: scale(1.12); color: var(--dsw-alias-brand-secondary); }
+      100% { transform: scale(1); }
+    }
+
+    @keyframes hpwPlaceholderPulse {
+      0%, 100% { opacity: 0.85; }
+      50%      { opacity: 1; }
+    }
+
+    .hpw-proj-card.is-anim-proj-enter {
+      animation: hpwProjEnter 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hpw-task-item.is-anim-task-enter {
+      animation: hpwTaskEnter 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hpw-task-item.is-anim-task-done {
+      animation: hpwTaskDoneEnter 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hpw-task-item.is-anim-completing {
+      background: var(--dsw-alias-success-soft) !important;
+      border-color: rgba(52, 211, 153, 0.35) !important;
+      transform: translateX(6px);
+      opacity: 0.4;
+      transition: transform 0.22s ease, opacity 0.22s ease, background 0.16s ease;
+    }
+
+    .hpw-task-item.is-anim-completing .hpw-checkbox {
+      animation: hpwCheckPop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hpw-task-item.is-anim-exit {
+      opacity: 0 !important;
+      transform: translateX(22px) scale(0.97);
+      max-height: 0 !important;
+      padding-top: 0 !important;
+      padding-bottom: 0 !important;
+      margin: 0 !important;
+      overflow: hidden;
+      border-color: transparent !important;
+      transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .hpw-archive-item.is-anim-archive-enter {
+      animation: hpwArchiveEnter 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hpw-kpi-num.is-anim-kpi-bump {
+      display: inline-block;
+      animation: hpwKpiBump 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .hpw-proj-placeholder {
+      animation: hpwPopIn 0.14s ease, hpwPlaceholderPulse 1.4s ease-in-out infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+
+    @media (max-width: 1040px) {
+      html, body { overflow: auto; }
+      .hpw-viewport { overflow: visible; height: auto; }
+      .hpw-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .hpw-main-grid { grid-template-columns: 1fr; overflow: visible; }
+      .hpw-panel { height: 480px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 隐藏的浏览器原生目录选择降级输入（当 showDirectoryPicker 不可用时使用） -->
+  <input type="file" id="nativeDirFallbackInput" webkitdirectory directory style="display:none;" />
+
+  <!-- 全局自定义极速 Tooltip -->
+  <div class="hpw-tooltip" id="hpwTooltip" role="tooltip"></div>
+
+  <!-- 全局可复用配色组件 Popover -->
+  <div class="hpw-color-popover" id="colorPopover"></div>
+
+  <!-- 全局统一封装下拉组件浮层 (HpwSelect) -->
+  <div class="hpw-select-menu" id="hpwSelectMenu" role="listbox"></div>
+
+  <div class="dsh-mock-frame">
+    <!-- 模拟 DSH 宿主侧边栏 -->
+    <aside class="dsh-mock-sidebar">
+      <div class="dsh-mock-brand">
+        <span class="dsh-mock-brand-dot"></span>
+        DeepSeek Harness
+      </div>
+      <div class="dsh-mock-nav-item is-muted">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        对话
+      </div>
+      <div class="dsh-mock-nav-item is-active">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        我的工作台
+        <span class="dsh-mock-nav-badge" id="sidebarActiveBadge">0</span>
+      </div>
+      <div class="dsh-mock-nav-item is-muted">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        定时任务
+      </div>
+
+      <div class="dsh-mock-footer">
+        <div class="dsh-mock-proto-label">原型调试</div>
+        <button class="dsh-mock-ctrl-btn" id="simulateAiToolBtn" type="button" data-tip="模拟对话中 AI 调用 hpyer_pw_add_task 写入新任务">
+          <span>✨</span>
+          <span>模拟 AI 工具写入任务</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- DSH main Slot：我的工作台 -->
+    <main class="dsh-mock-main">
+      <div class="hpw-shell">
+        <div class="hpw-viewport" id="dashboardRoot"></div>
+
+        <!-- 报告抽屉 -->
+        <div class="hpw-drawer-backdrop" id="drawerBackdrop"></div>
+        <section class="hpw-drawer" id="reportDrawer" aria-label="报告工作台">
+          <div class="hpw-drawer-header">
+            <div class="hpw-drawer-title">
+              <span>📊</span>
+              <span id="drawerHeaderTitle">报告生成与归档</span>
+            </div>
+            <button class="hpw-btn hpw-btn-icon hpw-btn-ghost" id="closeDrawerBtn" type="button" data-tip="关闭 (Esc)">✕</button>
+          </div>
+          <div class="hpw-drawer-meta" id="drawerMeta"></div>
+          <div class="hpw-drawer-toolbar">
+            <div class="hpw-segmented">
+              <button class="hpw-segmented-btn is-active" id="modePreviewBtn" type="button">预览</button>
+              <button class="hpw-segmented-btn" id="modeEditBtn" type="button">编辑 Markdown</button>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="hpw-btn hpw-btn-sm" id="reaggregateBtn" type="button" data-tip="按最新任务与历史归档重新汇总">重新聚合</button>
+              <button class="hpw-btn hpw-btn-sm" id="copyReportBtn" type="button" data-tip="复制 Markdown 正文到剪贴板">复制</button>
+            </div>
+          </div>
+          <div class="hpw-drawer-content" id="drawerContent"></div>
+          <div class="hpw-drawer-footer">
+            <span id="drawerFooterHint" style="font-size:11.5px;color:var(--dsw-alias-text-tertiary);"></span>
+            <div style="display:flex;gap:8px;">
+              <button class="hpw-btn hpw-btn-sm hpw-btn-ghost" id="deleteArchiveBtn" type="button" style="display:none;color:var(--dsw-alias-danger);">删除归档</button>
+              <button class="hpw-btn hpw-btn-sm hpw-btn-primary" id="saveReportBtn" type="button">💾 保存归档</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- 通用弹窗容器（新建项目 / 分类管理） -->
+        <div class="hpw-modal-backdrop" id="modalBackdrop">
+          <div class="hpw-modal" id="modalContent"></div>
+        </div>
+
+        <!-- Toast -->
+        <div class="hpw-toast" id="hpwToast">
+          <span id="toastText"></span>
+          <button class="hpw-toast-action" id="toastActionBtn" type="button" style="display:none;"></button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    /* =========================================================================
+       主题：三选一（跟随系统 / 浅色 / 深色）+ localStorage 持久化记忆
+       ========================================================================= */
+    const THEME_STORAGE_KEY = 'hpw-theme-mode';
+    const systemDarkMql = window.matchMedia('(prefers-color-scheme: dark)');
+    let themeMode = (() => {
+      try {
+        const saved = localStorage.getItem(THEME_STORAGE_KEY);
+        if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
+      } catch {}
+      return 'system';
+    })();
+
+    function getActiveTheme() {
+      if (themeMode === 'light' || themeMode === 'dark') return themeMode;
+      return systemDarkMql.matches ? 'dark' : 'light';
+    }
+
+    function applyTheme() {
+      document.documentElement.setAttribute('data-theme', getActiveTheme());
+    }
+
+    function setThemeMode(mode) {
+      themeMode = mode;
+      try { localStorage.setItem(THEME_STORAGE_KEY, mode); } catch {}
+      applyTheme();
+      renderDashboard();
+    }
+
+    applyTheme();
+    systemDarkMql.addEventListener('change', () => {
+      if (themeMode === 'system') {
+        applyTheme();
+        renderDashboard();
+      }
+    });
+
+    /* =========================================================================
+       统一封装下拉组件 (HpwSelect) — 全局固定定位浮层，防裁剪、全页面复用
+       ========================================================================= */
+    const selectMenuEl = document.getElementById('hpwSelectMenu');
+    const selectRegistry = new Map();
+    let activeSelectId = null;
+
+    function closeCustomSelect() {
+      if (!activeSelectId) return;
+      document.querySelector(`[data-hpw-select="${activeSelectId}"]`)?.classList.remove('is-open');
+      activeSelectId = null;
+      selectMenuEl.classList.remove('is-open');
+    }
+
+    function renderCustomSelect({ id, value, options, variant = 'default', extraClass = '', tip = '', align = 'left', onChange }) {
+      selectRegistry.set(id, { value, options, align, onChange });
+      const current = options.find((o) => o.value === value) || options[0] || { label: '' };
+      const variantClass = variant === 'compact' ? 'is-compact' : variant === 'pill' ? 'is-pill' : '';
+      const dotHtml = current.dotColor ? `<span class="hpw-select-dot" style="background:${current.dotColor};"></span>` : '';
+      const iconHtml = current.icon ? `<span>${current.icon}</span>` : '';
+      return `
+        <button type="button" class="hpw-select-trigger ${variantClass} ${extraClass}" data-hpw-select="${id}" ${tip ? `data-tip="${escapeHtml(tip)}"` : ''}>
+          <span class="hpw-select-label">${dotHtml}${iconHtml}<span style="overflow:hidden;text-overflow:ellipsis;">${escapeHtml(current.label)}</span></span>
+          <span class="hpw-select-caret">▾</span>
+        </button>
+      `;
+    }
+
+    function openCustomSelect(id, triggerEl) {
+      const cfg = selectRegistry.get(id);
+      if (!cfg) return;
+      if (activeSelectId === id) {
+        closeCustomSelect();
+        return;
+      }
+      closeCustomSelect();
+      hideTooltip();
+
+      activeSelectId = id;
+      triggerEl.classList.add('is-open');
+
+      selectMenuEl.innerHTML = cfg.options
+        .map((opt) => {
+          const isAct = opt.value === cfg.value;
+          const dotHtml = opt.dotColor ? `<span class="hpw-select-dot" style="background:${opt.dotColor};"></span>` : '';
+          const iconHtml = opt.icon ? `<span>${opt.icon}</span>` : '';
+          return `
+            <button type="button" class="hpw-select-option ${isAct ? 'is-active' : ''}" data-select-opt="${escapeHtml(opt.value)}">
+              <span class="hpw-select-option-left">${dotHtml}${iconHtml}<span style="overflow:hidden;text-overflow:ellipsis;">${escapeHtml(opt.label)}</span></span>
+              <span>${isAct ? '✓' : ''}</span>
+            </button>
+          `;
+        })
+        .join('');
+
+      selectMenuEl.classList.add('is-open');
+
+      const rect = triggerEl.getBoundingClientRect();
+      selectMenuEl.style.minWidth = `${Math.max(138, rect.width)}px`;
+      const menuRect = selectMenuEl.getBoundingClientRect();
+
+      let top = rect.bottom + 6;
+      if (top + menuRect.height > window.innerHeight - 10) {
+        top = Math.max(10, rect.top - menuRect.height - 6);
+      }
+
+      let left = cfg.align === 'right' ? rect.right - menuRect.width : rect.left;
+      if (left + menuRect.width > window.innerWidth - 10) left = window.innerWidth - menuRect.width - 10;
+      if (left < 10) left = 10;
+
+      selectMenuEl.style.top = `${top}px`;
+      selectMenuEl.style.left = `${left}px`;
+
+      selectMenuEl.querySelectorAll('[data-select-opt]').forEach((btn) => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          const nextVal = btn.getAttribute('data-select-opt');
+          closeCustomSelect();
+          if (cfg.onChange) cfg.onChange(nextVal);
+        };
+      });
+    }
+
+    document.addEventListener('click', (e) => {
+      const trigger = e.target.closest('[data-hpw-select]');
+      if (trigger) {
+        e.stopPropagation();
+        openCustomSelect(trigger.getAttribute('data-hpw-select'), trigger);
+        return;
+      }
+      if (activeSelectId && !selectMenuEl.contains(e.target)) {
+        closeCustomSelect();
+      }
+    });
+
+    document.addEventListener('scroll', (e) => {
+      if (activeSelectId && !selectMenuEl.contains(e.target)) closeCustomSelect();
+    }, true);
+
+    /* =========================================================================
+       全局极速自定义 Tooltip (替代原生 title - 修复 #4)
+       ========================================================================= */
+    const tooltipEl = document.getElementById('hpwTooltip');
+    let tooltipTarget = null;
+    let tooltipTimer = null;
+
+    function showTooltipFor(target) {
+      const text = target.getAttribute('data-tip');
+      if (!text) return;
+      tooltipTarget = target;
+      tooltipEl.textContent = text;
+      tooltipEl.classList.add('is-visible');
+
+      const rect = target.getBoundingClientRect();
+      const tipRect = tooltipEl.getBoundingClientRect();
+      const gap = 8;
+
+      let top = rect.top - tipRect.height - gap;
+      if (top < 8) top = rect.bottom + gap;
+
+      let left = rect.left + rect.width / 2 - tipRect.width / 2;
+      if (left < 8) left = 8;
+      if (left + tipRect.width > window.innerWidth - 8) {
+        left = window.innerWidth - tipRect.width - 8;
+      }
+
+      tooltipEl.style.top = `${top}px`;
+      tooltipEl.style.left = `${left}px`;
+    }
+
+    function hideTooltip() {
+      clearTimeout(tooltipTimer);
+      tooltipTarget = null;
+      tooltipEl.classList.remove('is-visible');
+    }
+
+    document.addEventListener('mouseover', (e) => {
+      const el = e.target.closest('[data-tip]');
+      if (!el) {
+        if (tooltipTarget) hideTooltip();
+        return;
+      }
+      if (el === tooltipTarget) return;
+      clearTimeout(tooltipTimer);
+      tooltipTimer = setTimeout(() => showTooltipFor(el), 60);
+    });
+
+    document.addEventListener('mouseout', (e) => {
+      if (!tooltipTarget) return;
+      const related = e.relatedTarget;
+      if (!related || !tooltipTarget.contains(related)) hideTooltip();
+    });
+
+    document.addEventListener('mousedown', hideTooltip);
+    document.addEventListener('scroll', hideTooltip, true);
+
+    /* =========================================================================
+       调用系统原生目录选择 (修复 #1)
+       正式 DSH 插件通过 Host API 调用原生访达/资源管理器返回完整绝对路径；
+       静态原型中优先调用 showDirectoryPicker / webkitdirectory 模拟原生弹窗体验
+       ========================================================================= */
+    async function pickSystemDirectory(onPicked) {
+      if (typeof window.showDirectoryPicker === 'function') {
+        try {
+          const handle = await window.showDirectoryPicker({ mode: 'read' });
+          if (handle && handle.name) {
+            onPicked(`~/${handle.name}`);
+            showToast(`已选中目录「${handle.name}」（正式插件由 Host 返回完整绝对路径）`);
+          }
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return; // 用户取消
+        }
+      }
+
+      // 降级：使用隐藏的 webkitdirectory 唤起系统原生选文件夹弹窗
+      const inp = document.getElementById('nativeDirFallbackInput');
+      inp.value = '';
+      inp.onchange = () => {
+        const files = inp.files;
+        if (files && files.length > 0 && files[0].webkitRelativePath) {
+          const folderName = files[0].webkitRelativePath.split('/')[0];
+          onPicked(`~/${folderName}`);
+          showToast(`已选中目录「${folderName}」（正式插件由 Host 返回完整绝对路径）`);
+        }
+      };
+      inp.click();
+    }
+
+    /* =========================================================================
+       独立可复用配色组件 Popover (修复 #2)
+       ========================================================================= */
+    const CAT_PALETTE = ['#6366f1', '#06b6d4', '#10b981', '#f59e0b', '#ec4899', '#8b5cf6'];
+    const colorPopoverEl = document.getElementById('colorPopover');
+    let colorPopoverOpen = false;
+
+    function closeColorPopover() {
+      colorPopoverOpen = false;
+      colorPopoverEl.classList.remove('is-open');
+    }
+
+    function openColorPickerPopover(anchorEl, currentColor, onSelectColor) {
+      const rect = anchorEl.getBoundingClientRect();
+      colorPopoverEl.innerHTML = `
+        <div class="hpw-color-popover-title">选择分类配色</div>
+        <div class="hpw-color-swatches">
+          ${CAT_PALETTE.map(
+            (c) =>
+              `<button type="button" class="hpw-swatch ${currentColor.toLowerCase() === c ? 'is-selected' : ''}" data-cp-color="${c}" style="background:${c};" data-tip="${c}"></button>`
+          ).join('')}
+          <label class="hpw-swatch-custom" data-tip="自定义颜色（调色盘）">
+            <input type="color" id="cpCustomInput" value="${escapeHtml(currentColor)}" />
+          </label>
+        </div>
+      `;
+
+      colorPopoverEl.classList.add('is-open');
+      colorPopoverOpen = true;
+
+      const popRect = colorPopoverEl.getBoundingClientRect();
+      let top = rect.bottom + 6;
+      if (top + popRect.height > window.innerHeight - 10) top = rect.top - popRect.height - 6;
+      let left = rect.left;
+      if (left + popRect.width > window.innerWidth - 10) left = window.innerWidth - popRect.width - 10;
+      colorPopoverEl.style.top = `${top}px`;
+      colorPopoverEl.style.left = `${left}px`;
+
+      colorPopoverEl.querySelectorAll('[data-cp-color]').forEach((btn) => {
+        btn.onclick = (e) => {
+          e.stopPropagation();
+          onSelectColor(btn.getAttribute('data-cp-color'));
+          closeColorPopover();
+        };
+      });
+
+      const customInp = document.getElementById('cpCustomInput');
+      customInp.oninput = (e) => {
+        onSelectColor(e.target.value);
+      };
+      customInp.onchange = () => {
+        closeColorPopover();
+      };
+    }
+
+    document.addEventListener('mousedown', (e) => {
+      if (colorPopoverOpen && !colorPopoverEl.contains(e.target) && !e.target.closest('.hpw-color-trigger')) {
+        closeColorPopover();
+      }
+    });
+
+    /* =========================================================================
+       工具与日期函数
+       ========================================================================= */
+    const pad2 = (n) => String(n).padStart(2, '0');
+    const formatYMD = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+    const formatHHMM = (dOrIso) => {
+      const d = typeof dOrIso === 'string' ? new Date(dOrIso) : dOrIso;
+      return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    };
+    const todayAt = (hh, mm) => { const d = new Date(); d.setHours(hh, mm, 0, 0); return d.toISOString(); };
+    const daysAgoAt = (days, hh, mm) => { const d = new Date(); d.setDate(d.getDate() - days); d.setHours(hh, mm, 0, 0); return d.toISOString(); };
+    const isSameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+    const isTodayIso = (iso) => (iso ? isSameDay(new Date(iso), new Date()) : false);
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+
+    function getStartOfPeriod(period, now) {
+      const d = new Date(now); d.setHours(0, 0, 0, 0);
+      if (period === 'day') return d;
+      if (period === 'week') { const day = d.getDay(); d.setDate(d.getDate() - (day === 0 ? 6 : day - 1)); return d; }
+      if (period === 'month') { d.setDate(1); return d; }
+      if (period === 'quarter') { d.setMonth(Math.floor(d.getMonth() / 3) * 3, 1); return d; }
+      if (period === 'half_year') { d.setMonth(d.getMonth() < 6 ? 0 : 6, 1); return d; }
+      d.setMonth(0, 1); return d;
+    }
+
+    function getISOWeekKey(date) {
+      const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+      const dayNum = d.getUTCDay() || 7;
+      d.setUTCDate(d.getUTCDate() + 4 - dayNum);
+      const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+      const weekNo = Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
+      return `${d.getUTCFullYear()}-W${pad2(weekNo)}`;
+    }
+
+    function getPeriodKey(period, date) {
+      const y = date.getFullYear(), m = pad2(date.getMonth() + 1);
+      if (period === 'day') return formatYMD(date);
+      if (period === 'week') return getISOWeekKey(date);
+      if (period === 'month') return `${y}-${m}`;
+      if (period === 'quarter') return `${y}-Q${Math.floor(date.getMonth() / 3) + 1}`;
+      if (period === 'half_year') return `${y}-${date.getMonth() < 6 ? 'H1' : 'H2'}`;
+      return String(y);
+    }
+
+    const PERIOD_LABELS = { day: '日报', week: '周报', month: '月报', quarter: '季报', half_year: '半年报', year: '年报' };
+
+    /* =========================================================================
+       初始状态数据
+       ========================================================================= */
+    const nowInit = new Date();
+    const yestDate = new Date(nowInit); yestDate.setDate(nowInit.getDate() - 1);
+    const twoDaysAgo = new Date(nowInit); twoDaysAgo.setDate(nowInit.getDate() - 2);
+    const lastWeekDate = new Date(nowInit); lastWeekDate.setDate(nowInit.getDate() - 7);
+    const lastMonthDate = new Date(nowInit.getFullYear(), nowInit.getMonth() - 1, 28);
+
+    const state = {
+      categories: [
+        { id: 'cat-dev',  name: '迭代开发', color: '#6366f1', order: 0 },
+        { id: 'cat-ops',  name: '日常运维', color: '#f59e0b', order: 1 },
+        { id: 'cat-doc',  name: '文档编写', color: '#06b6d4', order: 2 },
+        { id: 'cat-plan', name: '需求调研', color: '#10b981', order: 3 },
+      ],
+      projects: [
+        { id: 'proj-dsh', name: 'DSH 我的工作台插件', status: 'active', order: 0, repoPath: '~/development/workspace/hpyer/dsh-personal-workspace', createdAt: daysAgoAt(10, 10, 0) },
+        { id: 'proj-kb',  name: '个人知识库与工作流', status: 'active', order: 1, repoPath: '~/notes/obsidian-vault', createdAt: daysAgoAt(18, 9, 30) },
+        { id: 'proj-api', name: '网关性能优化专项',   status: 'active', order: 2, repoPath: '~/development/workspace/hpyer/api-gateway', createdAt: daysAgoAt(12, 11, 0) },
+        { id: 'proj-ops', name: '自动化运维脚本升级', status: 'paused', order: 3, repoPath: '~/development/workspace/hpyer/ops-automation', createdAt: daysAgoAt(25, 14, 0) },
+        { id: 'proj-sec', name: '本地备份与加密巡检', status: 'active', order: 4, repoPath: '~/scripts/backup-cron', createdAt: daysAgoAt(15, 16, 0) },
+        { id: 'proj-q4',  name: '年度架构复盘文档',   status: 'done',   order: 5, repoPath: '', createdAt: daysAgoAt(35, 11, 0) },
+      ],
+      tasks: [
+        { id: 't1', projectId: 'proj-dsh', category: '需求调研', title: '核实 DSH 0.3.0-rc.2 Slot 签名与宿主主题变量', done: false, createdAt: todayAt(15, 10) },
+        { id: 't2', projectId: 'proj-dsh', category: '迭代开发', title: '实现 JsonWorkspaceStore 原子写入与报告归档存储', done: false, createdAt: todayAt(14, 20) },
+        { id: 't3', projectId: 'proj-kb',  category: '文档编写', title: '整理 12 月 AI Agent 工程实践笔记并打标签', done: false, createdAt: todayAt(13, 0) },
+        { id: 't4', projectId: 'proj-ops', category: '日常运维', title: '评估定时报告触发与 DSH schedule 集成方案', done: false, createdAt: daysAgoAt(1, 17, 30) },
+        { id: 't5', projectId: 'proj-dsh', category: '迭代开发', title: '升级 Bento Dashboard 锁高布局与项目虚线占位排序', done: true, createdAt: todayAt(14, 40), completedAt: todayAt(16, 35) },
+        { id: 't6', projectId: 'proj-dsh', category: '文档编写', title: '梳理 hpyer_pw_* 模型工具契约与命名规范', done: true, createdAt: todayAt(9, 30), completedAt: todayAt(11, 45) },
+        { id: 't7', projectId: 'proj-sec', category: '日常运维', title: '核查每日快照目录 0o700 权限与自动清理策略', done: true, createdAt: todayAt(10, 0), completedAt: todayAt(12, 15) },
+        { id: 't8', projectId: 'proj-dsh', category: '文档编写', title: '编写 docs/DESIGN.md 核心架构与 4 层存储安全方案', done: true, createdAt: daysAgoAt(1, 10, 0), completedAt: daysAgoAt(1, 15, 20) },
+        { id: 't9', projectId: 'proj-dsh', category: '迭代开发', title: '建立 AGENTS.md 开发规范与 Conventional Commits 约束', done: true, createdAt: daysAgoAt(1, 14, 0), completedAt: daysAgoAt(1, 17, 50) },
+        { id: 't10', projectId: 'proj-kb', category: '需求调研', title: '完成个人周报/月报逐级聚合字段梳理', done: true, createdAt: daysAgoAt(2, 11, 0), completedAt: daysAgoAt(2, 16, 10) },
+        { id: 't11', projectId: 'proj-api', category: '日常运维', title: '排查本地 Node 22 环境与构建脚本兼容性', done: true, createdAt: daysAgoAt(3, 10, 0), completedAt: daysAgoAt(3, 14, 0) },
+        { id: 't12', projectId: 'proj-dsh', category: '需求调研', title: '调研 DSH 原生 Slot 与 Client CJS 产物规范', done: true, createdAt: daysAgoAt(4, 9, 0), completedAt: daysAgoAt(4, 15, 30) },
+        { id: 't13', projectId: 'proj-q4',  category: '文档编写', title: '输出 2026 Q4 重点项目复盘提纲', done: true, createdAt: daysAgoAt(5, 11, 0), completedAt: daysAgoAt(5, 17, 0) },
+      ],
+      reports: [
+        {
+          id: 'rep-day-yest', period: 'day', periodKey: formatYMD(yestDate),
+          title: `工作日报（${formatYMD(yestDate)}）`,
+          rangeStart: new Date(yestDate.getFullYear(), yestDate.getMonth(), yestDate.getDate()).toISOString(),
+          rangeEnd: daysAgoAt(1, 18, 10),
+          markdown: `# 工作日报（${formatYMD(yestDate)}）\n\n> 统计范围：${formatYMD(yestDate)} 00:00 ~ 18:10（共完成 2 项）\n\n## DSH 我的工作台插件\n- [x] [文档编写] 编写 docs/DESIGN.md 核心架构与 4 层存储安全方案 (15:20)\n- [x] [迭代开发] 建立 AGENTS.md 开发规范与 Conventional Commits 约束 (17:50)\n`,
+          sourceReportIds: [], sourceTaskIds: ['t8', 't9'],
+          createdAt: daysAgoAt(1, 18, 10), updatedAt: daysAgoAt(1, 18, 10),
+        },
+        {
+          id: 'rep-day-2ago', period: 'day', periodKey: formatYMD(twoDaysAgo),
+          title: `工作日报（${formatYMD(twoDaysAgo)}）`,
+          rangeStart: new Date(twoDaysAgo.getFullYear(), twoDaysAgo.getMonth(), twoDaysAgo.getDate()).toISOString(),
+          rangeEnd: daysAgoAt(2, 18, 0),
+          markdown: `# 工作日报（${formatYMD(twoDaysAgo)}）\n\n> 统计范围：${formatYMD(twoDaysAgo)} 00:00 ~ 18:00（共完成 1 项）\n\n## 个人知识库与工作流\n- [x] [需求调研] 完成个人周报/月报逐级聚合字段梳理 (16:10)\n`,
+          sourceReportIds: [], sourceTaskIds: ['t10'],
+          createdAt: daysAgoAt(2, 18, 0), updatedAt: daysAgoAt(2, 18, 0),
+        },
+        {
+          id: 'rep-week-prev', period: 'week', periodKey: getISOWeekKey(lastWeekDate),
+          title: `工作周报（${getISOWeekKey(lastWeekDate)}）`,
+          rangeStart: getStartOfPeriod('week', lastWeekDate).toISOString(),
+          rangeEnd: daysAgoAt(4, 18, 30),
+          markdown: `# 工作周报（${getISOWeekKey(lastWeekDate)}）\n\n> 由 3 份历史日报聚合生成\n\n## 核心推进\n- [需求调研] 完成 DSH 插件运行时约束调研，确定原生 Slot + CJS 模块方案。\n- [文档编写] 输出 2026 Q4 重点项目复盘提纲。\n`,
+          sourceReportIds: [], sourceTaskIds: ['t12', 't13'],
+          createdAt: daysAgoAt(4, 18, 30), updatedAt: daysAgoAt(4, 18, 30),
+        },
+        {
+          id: 'rep-month-prev', period: 'month', periodKey: `${lastMonthDate.getFullYear()}-${pad2(lastMonthDate.getMonth() + 1)}`,
+          title: `工作月报（${lastMonthDate.getFullYear()}-${pad2(lastMonthDate.getMonth() + 1)}）`,
+          rangeStart: new Date(lastMonthDate.getFullYear(), lastMonthDate.getMonth(), 1).toISOString(),
+          rangeEnd: lastMonthDate.toISOString(),
+          markdown: `# 工作月报（${lastMonthDate.getFullYear()}-${pad2(lastMonthDate.getMonth() + 1)}）\n\n> 由 4 份历史周报逐级聚合归档\n\n## 月度亮点\n- 建立统一的个人办公任务分类与知识归档流程。\n- 启动 DeepSeek Harness 个人工作台立项与架构设计。\n`,
+          sourceReportIds: [], sourceTaskIds: [],
+          createdAt: lastMonthDate.toISOString(), updatedAt: lastMonthDate.toISOString(),
+        },
+      ],
+    };
+
+    const ui = {
+      selectedProjectId: 'ALL',
+      quickAddProjectId: 'proj-dsh',
+      quickAddCategory: '',
+      showDoneProjects: false,
+      showTodayDone: true,
+      showEarlierDone: false,
+      archiveFilter: 'all',
+      // 抽屉
+      drawerOpen: false,
+      drawerPeriod: 'day',
+      drawerViewingReportId: null,
+      drawerMode: 'preview',
+      draftMarkdown: '',
+      draftTitle: '',
+      draftPeriodKey: '',
+      draftRangeStart: '',
+      draftRangeEnd: '',
+      draftSourceReports: [],
+      draftSupplementTasks: [],
+      draftAllTaskIds: [],
+      // 弹窗
+      activeModal: null, // 'newProject' | 'categories'
+      newProjectDraft: { name: '', repoPath: '' },
+      newCatColor: CAT_PALETTE[0],
+      lastDeletedTask: null,
+      toastTimer: null,
+      // 一次性动画触发标记（渲染后自动清空，避免无关重渲染重复播放）
+      anim: {
+        newProjectId: null,
+        newTaskId: null,
+        doneTaskId: null,
+        newArchiveId: null,
+        kpiBump: false,
+      },
+    };
+
+    const getVisibleTasks = () => state.tasks.filter((t) => !t.deletedAt);
+    const getVisibleReports = () => state.reports.filter((r) => !r.archivedAt);
+    const getProjectById = (id) => state.projects.find((p) => p.id === id);
+    const getSortedProjects = () => [...state.projects].sort((a, b) => a.order - b.order);
+
+    function getCategoryColor(catName) {
+      if (!catName) return '#64748b';
+      const found = state.categories.find((c) => c.name === catName);
+      return found ? found.color : '#94a3b8';
+    }
+
+    function showToast(message, actionLabel, onAction) {
+      const toastEl = document.getElementById('hpwToast');
+      const textEl = document.getElementById('toastText');
+      const btnEl = document.getElementById('toastActionBtn');
+      textEl.textContent = message;
+      if (actionLabel && onAction) {
+        btnEl.textContent = actionLabel;
+        btnEl.style.display = 'inline';
+        btnEl.onclick = () => { onAction(); toastEl.classList.remove('is-visible'); };
+      } else {
+        btnEl.style.display = 'none';
+        btnEl.onclick = null;
+      }
+      toastEl.classList.add('is-visible');
+      clearTimeout(ui.toastTimer);
+      ui.toastTimer = setTimeout(() => toastEl.classList.remove('is-visible'), 3400);
+    }
+
+    /* =========================================================================
+       项目占位框落位保存
+       ========================================================================= */
+    function applyVisibleProjectOrder(orderedVisibleIds) {
+      const hidden = getSortedProjects().filter((p) => !orderedVisibleIds.includes(p.id));
+      const next = [
+        ...orderedVisibleIds.map((id) => getProjectById(id)).filter(Boolean),
+        ...hidden,
+      ];
+      next.forEach((p, idx) => { p.order = idx; });
+      renderDashboard();
+    }
+
+    /* =========================================================================
+       报告逐级聚合引擎
+       ========================================================================= */
+    function extractBodyWithoutH1(md) {
+      return md.replace(/^#\s+.*\n?/m, '').replace(/^>\s+.*\n?/gm, '').trim();
+    }
+
+    function aggregateReport(period, now = new Date()) {
+      const start = getStartOfPeriod(period, now);
+      const periodKey = getPeriodKey(period, now);
+      const title = `工作${PERIOD_LABELS[period]}（${periodKey}）`;
+
+      const inRangeReports = getVisibleReports().filter((r) => {
+        const endTs = new Date(r.rangeEnd).getTime();
+        return endTs >= start.getTime() && endTs <= now.getTime();
+      });
+
+      let selectedReports = [];
+      if (period === 'week') selectedReports = inRangeReports.filter((r) => r.period === 'day');
+      else if (period === 'month') selectedReports = [...inRangeReports.filter((r) => r.period === 'week'), ...inRangeReports.filter((r) => r.period === 'day')];
+      else if (period === 'quarter') {
+        const m = inRangeReports.filter((r) => r.period === 'month'), w = inRangeReports.filter((r) => r.period === 'week'), d = inRangeReports.filter((r) => r.period === 'day');
+        selectedReports = m.length ? [...m, ...w] : [...w, ...d];
+      } else if (period === 'half_year' || period === 'year') {
+        const hi = inRangeReports.filter((r) => ['month', 'quarter', 'half_year'].includes(r.period));
+        selectedReports = hi.length ? hi : inRangeReports.filter((r) => r.period === 'week' || r.period === 'day');
+      }
+      selectedReports.sort((a, b) => new Date(a.rangeStart) - new Date(b.rangeStart));
+
+      const coveredTaskIds = new Set();
+      selectedReports.forEach((r) => (r.sourceTaskIds || []).forEach((id) => coveredTaskIds.add(id)));
+
+      const inRangeTasks = getVisibleTasks()
+        .filter((t) => t.done && t.completedAt && new Date(t.completedAt).getTime() >= start.getTime() && new Date(t.completedAt).getTime() <= now.getTime())
+        .sort((a, b) => new Date(a.completedAt) - new Date(b.completedAt));
+
+      const supplementTasks = period === 'day' ? inRangeTasks : inRangeTasks.filter((t) => !coveredTaskIds.has(t.id));
+
+      const rangeText = `${formatYMD(start)} 00:00 ~ ${formatYMD(now)} ${formatHHMM(now)}`;
+      const lines = [`# ${title}`, ''];
+      if (period === 'day') {
+        lines.push(`> 统计范围：${rangeText}（共完成 ${supplementTasks.length} 项）`, '');
+      } else {
+        const parts = [];
+        if (selectedReports.length) parts.push(`引用 ${selectedReports.length} 份已归档下级报告`);
+        if (supplementTasks.length) parts.push(`自动补充 ${supplementTasks.length} 条未归档完成任务`);
+        lines.push(`> 统计范围：${rangeText}${parts.length ? ' · ' + parts.join(' + ') : ''}`, '');
+      }
+
+      if (selectedReports.length) {
+        lines.push(`## 已归档阶段报告汇总`, '');
+        for (const r of selectedReports) lines.push(`### ${r.title}`, extractBodyWithoutH1(r.markdown) || '- （无正文）', '');
+      }
+
+      if (supplementTasks.length) {
+        if (period !== 'day') lines.push(`## 新增已完成任务（尚未归档至下级报告）`, '');
+        const byProj = new Map();
+        for (const t of supplementTasks) {
+          const pName = getProjectById(t.projectId)?.name || '未分类项目';
+          if (!byProj.has(pName)) byProj.set(pName, []);
+          byProj.get(pName).push(t);
+        }
+        for (const [pName, items] of byProj.entries()) {
+          lines.push(`${period === 'day' ? '##' : '###'} ${pName}`);
+          for (const it of items) {
+            const catPrefix = it.category ? `[${it.category}] ` : '';
+            lines.push(`- [x] ${catPrefix}${it.title} (${formatHHMM(it.completedAt)})`);
+          }
+          lines.push('');
+        }
+      }
+
+      if (!selectedReports.length && !supplementTasks.length) lines.push('本周期暂无已完成任务或已归档报告。', '');
+
+      return {
+        period, periodKey, title,
+        rangeStart: start.toISOString(), rangeEnd: now.toISOString(),
+        markdown: lines.join('\n').trim() + '\n',
+        sourceReports: selectedReports, supplementTasks,
+        allCoveredTaskIds: Array.from(new Set([...coveredTaskIds, ...supplementTasks.map((t) => t.id)])),
+      };
+    }
+
+    function renderSimpleMarkdown(md) {
+      const lines = md.split('\n');
+      let html = '', inList = false;
+      const closeList = () => { if (inList) { html += '</ul>'; inList = false; } };
+      for (const raw of lines) {
+        const line = raw.trimEnd();
+        if (!line.trim()) { closeList(); continue; }
+        if (line.startsWith('# ')) { closeList(); html += `<h1>${escapeHtml(line.slice(2))}</h1>`; }
+        else if (line.startsWith('## ')) { closeList(); html += `<h2>${escapeHtml(line.slice(3))}</h2>`; }
+        else if (line.startsWith('### ')) { closeList(); html += `<h3>${escapeHtml(line.slice(4))}</h3>`; }
+        else if (line.startsWith('> ')) { closeList(); html += `<blockquote>${escapeHtml(line.slice(2))}</blockquote>`; }
+        else if (line.startsWith('- [x] ') || line.startsWith('- ')) {
+          if (!inList) { html += '<ul>'; inList = true; }
+          html += `<li>${escapeHtml(line.startsWith('- [x] ') ? '✓ ' + line.slice(6) : line.slice(2))}</li>`;
+        } else { closeList(); html += `<p style="margin:6px 0;">${escapeHtml(line)}</p>`; }
+      }
+      closeList();
+      return `<div class="hpw-md-preview">${html}</div>`;
+    }
+
+    /* =========================================================================
+       弹窗：新建项目 / 任务分类管理（共用可复用配色组件）
+       ========================================================================= */
+    function closeModal() {
+      closeColorPopover();
+      ui.activeModal = null;
+      document.getElementById('modalBackdrop').classList.remove('is-open');
+    }
+
+    function openNewProjectModal() {
+      ui.activeModal = 'newProject';
+      ui.newProjectDraft = { name: '', repoPath: '' };
+      renderModal();
+      document.getElementById('modalBackdrop').classList.add('is-open');
+      setTimeout(() => document.getElementById('modalProjName')?.focus(), 30);
+    }
+
+    function openCategoryModal() {
+      ui.activeModal = 'categories';
+      renderModal();
+      document.getElementById('modalBackdrop').classList.add('is-open');
+    }
+
+    function renderModal() {
+      const container = document.getElementById('modalContent');
+
+      if (ui.activeModal === 'newProject') {
+        container.innerHTML = `
+          <div class="hpw-modal-head">
+            <span>✨ 新建项目</span>
+            <button class="hpw-btn hpw-btn-icon hpw-btn-ghost" id="mCloseBtn" type="button" data-tip="关闭">✕</button>
+          </div>
+          <form id="mNewProjForm">
+            <div class="hpw-modal-body">
+              <div class="hpw-field">
+                <label>项目名称 *</label>
+                <input class="hpw-input" id="modalProjName" value="${escapeHtml(ui.newProjectDraft.name)}" placeholder="例如：Q1 支付重构专项" required />
+              </div>
+              <div class="hpw-field">
+                <label>绑定本地 Git 仓库目录（可选，Phase 2 用于提取提交记录）</label>
+                <div style="display:flex;gap:6px;">
+                  <input class="hpw-input hpw-input-mono" id="modalProjRepo" value="${escapeHtml(ui.newProjectDraft.repoPath)}" placeholder="手动输入或点击右侧调用系统选择..." />
+                  <button class="hpw-btn" id="mPickDirBtn" type="button" data-tip="调用系统原生目录选择器">📂 选择目录</button>
+                </div>
+              </div>
+            </div>
+            <div class="hpw-modal-foot">
+              <button class="hpw-btn hpw-btn-ghost" id="mCancelBtn" type="button">取消</button>
+              <button class="hpw-btn hpw-btn-primary" type="submit">创建项目</button>
+            </div>
+          </form>
+        `;
+        document.getElementById('mCloseBtn').onclick = closeModal;
+        document.getElementById('mCancelBtn').onclick = closeModal;
+        document.getElementById('mPickDirBtn').onclick = () => {
+          pickSystemDirectory((picked) => {
+            const repoInp = document.getElementById('modalProjRepo');
+            if (repoInp) repoInp.value = picked;
+          });
+        };
+        document.getElementById('mNewProjForm').onsubmit = (e) => {
+          e.preventDefault();
+          const name = document.getElementById('modalProjName').value.trim();
+          const repoPath = document.getElementById('modalProjRepo').value.trim();
+          if (!name) return;
+          const minOrder = state.projects.length ? Math.min(...state.projects.map((p) => p.order)) - 1 : 0;
+          const proj = { id: 'proj-' + Date.now(), name, status: 'active', order: minOrder, repoPath, createdAt: new Date().toISOString() };
+          state.projects.push(proj);
+          ui.selectedProjectId = proj.id;
+          ui.anim.newProjectId = proj.id;
+          closeModal();
+          renderDashboard();
+          document.getElementById('projectStrip')?.scrollTo({ left: 0, behavior: 'smooth' });
+          showToast(`已创建项目「${name}」`);
+        };
+        return;
+      }
+
+      if (ui.activeModal === 'categories') {
+        container.innerHTML = `
+          <div class="hpw-modal-head">
+            <span>🏷️ 任务分类管理</span>
+            <button class="hpw-btn hpw-btn-icon hpw-btn-ghost" id="mCloseBtn" type="button" data-tip="关闭">✕</button>
+          </div>
+          <div class="hpw-modal-body">
+            <div class="hpw-notice-box">
+              已录入任务保存的是<strong>分类名称快照</strong>，在此新增、改名、改色或删除分类，<strong>不会影响任何历史任务的分类名称</strong>。点击任意色点可打开配色组件（支持自定义调色盘）。
+            </div>
+            <form id="mAddCatForm" style="display:flex;align-items:center;gap:8px;padding:9px 10px;border-radius:9px;background:var(--dsw-alias-bg-primary);border:1px solid var(--dsw-alias-border-primary);">
+              <button type="button" class="hpw-color-trigger" id="newCatColorTrigger" data-tip="选择新分类配色">
+                <span class="hpw-color-trigger-dot" style="background:${ui.newCatColor};"></span>
+              </button>
+              <input class="hpw-input" id="mNewCatName" placeholder="输入新分类名称，如：线上排查、代码评审" required />
+              <button class="hpw-btn hpw-btn-primary" type="submit">新增</button>
+            </form>
+
+            <div class="hpw-cat-manage-list">
+              ${state.categories.map((c) => `
+                <div class="hpw-cat-row">
+                  <button type="button" class="hpw-color-trigger" data-cat-color-trigger="${c.id}" data-tip="点击修改配色">
+                    <span class="hpw-color-trigger-dot" style="background:${c.color};"></span>
+                  </button>
+                  <input class="hpw-input" style="height:28px;flex:1;" value="${escapeHtml(c.name)}" data-rename-cat="${c.id}" />
+                  <button class="hpw-btn hpw-btn-sm hpw-btn-ghost" data-del-cat="${c.id}" type="button" style="color:var(--dsw-alias-danger);">删除</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          <div class="hpw-modal-foot">
+            <button class="hpw-btn hpw-btn-primary" id="mDoneCatBtn" type="button">完成</button>
+          </div>
+        `;
+        document.getElementById('mCloseBtn').onclick = closeModal;
+        document.getElementById('mDoneCatBtn').onclick = () => { closeModal(); renderDashboard(); };
+
+        // 新增分类配色触发器（复用同一配色组件）
+        document.getElementById('newCatColorTrigger').onclick = (e) => {
+          e.stopPropagation();
+          openColorPickerPopover(e.currentTarget, ui.newCatColor, (nextColor) => {
+            ui.newCatColor = nextColor;
+            renderModal();
+          });
+        };
+
+        // 已添加分类改色触发器（复用同一配色组件）
+        document.querySelectorAll('[data-cat-color-trigger]').forEach((btn) => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const cat = state.categories.find((c) => c.id === btn.getAttribute('data-cat-color-trigger'));
+            if (!cat) return;
+            openColorPickerPopover(e.currentTarget, cat.color, (nextColor) => {
+              cat.color = nextColor;
+              renderModal();
+              renderDashboard();
+            });
+          };
+        });
+
+        document.getElementById('mAddCatForm').onsubmit = (e) => {
+          e.preventDefault();
+          const name = document.getElementById('mNewCatName').value.trim();
+          if (!name) return;
+          if (state.categories.some((c) => c.name === name)) { showToast('该分类名称已存在'); return; }
+          state.categories.push({ id: 'cat-' + Date.now(), name, color: ui.newCatColor, order: state.categories.length });
+          renderModal();
+          renderDashboard();
+          showToast(`已新增分类「${name}」`);
+        };
+
+        document.querySelectorAll('[data-rename-cat]').forEach((inp) => {
+          inp.onchange = () => {
+            const cat = state.categories.find((c) => c.id === inp.getAttribute('data-rename-cat'));
+            const next = inp.value.trim();
+            if (!cat || !next) return;
+            cat.name = next;
+            renderDashboard();
+            showToast(`分类已改名为「${next}」（历史任务不受影响）`);
+          };
+        });
+
+        document.querySelectorAll('[data-del-cat]').forEach((btn) => {
+          btn.onclick = () => {
+            const id = btn.getAttribute('data-del-cat');
+            const target = state.categories.find((c) => c.id === id);
+            state.categories = state.categories.filter((c) => c.id !== id);
+            renderModal();
+            renderDashboard();
+            if (target) showToast(`已删除分类「${target.name}」（历史任务保留原分类）`);
+          };
+        });
+      }
+    }
+
+    /* =========================================================================
+       报告抽屉控制
+       ========================================================================= */
+    function openGenerateDrawer(period) {
+      ui.drawerOpen = true;
+      ui.drawerViewingReportId = null;
+      ui.drawerPeriod = period || 'day';
+      ui.drawerMode = 'preview';
+      runAggregateIntoDraft(ui.drawerPeriod);
+      syncDrawerUI();
+    }
+
+    function openArchiveDrawer(reportId) {
+      const rec = getVisibleReports().find((r) => r.id === reportId);
+      if (!rec) return;
+      ui.drawerOpen = true;
+      ui.drawerViewingReportId = rec.id;
+      ui.drawerPeriod = rec.period;
+      ui.drawerMode = 'preview';
+      ui.draftTitle = rec.title;
+      ui.draftPeriodKey = rec.periodKey;
+      ui.draftRangeStart = rec.rangeStart;
+      ui.draftRangeEnd = rec.rangeEnd;
+      ui.draftMarkdown = rec.markdown;
+      ui.draftSourceReports = (rec.sourceReportIds || []).map((id) => state.reports.find((x) => x.id === id)).filter(Boolean);
+      ui.draftSupplementTasks = [];
+      syncDrawerUI();
+    }
+
+    function runAggregateIntoDraft(period) {
+      const res = aggregateReport(period, new Date());
+      ui.drawerPeriod = period;
+      ui.drawerViewingReportId = null;
+      ui.draftTitle = res.title;
+      ui.draftPeriodKey = res.periodKey;
+      ui.draftRangeStart = res.rangeStart;
+      ui.draftRangeEnd = res.rangeEnd;
+      ui.draftMarkdown = res.markdown;
+      ui.draftSourceReports = res.sourceReports;
+      ui.draftSupplementTasks = res.supplementTasks;
+      ui.draftAllTaskIds = res.allCoveredTaskIds;
+    }
+
+    function closeDrawer() { ui.drawerOpen = false; syncDrawerUI(); }
+
+    function saveCurrentDraftToArchive() {
+      const nowIso = new Date().toISOString();
+      const idx = state.reports.findIndex(
+        (r) => !r.archivedAt && (r.id === ui.drawerViewingReportId || (r.period === ui.drawerPeriod && r.periodKey === ui.draftPeriodKey))
+      );
+      if (idx >= 0) {
+        state.reports[idx] = {
+          ...state.reports[idx], title: ui.draftTitle, rangeEnd: nowIso, markdown: ui.draftMarkdown,
+          sourceReportIds: ui.draftSourceReports.map((r) => r.id),
+          sourceTaskIds: ui.draftAllTaskIds || state.reports[idx].sourceTaskIds || [],
+          updatedAt: nowIso,
+        };
+        ui.drawerViewingReportId = state.reports[idx].id;
+        ui.anim.newArchiveId = state.reports[idx].id;
+        showToast(`已更新归档「${ui.draftTitle}」`);
+      } else {
+        const rec = {
+          id: 'rep-' + Date.now(), period: ui.drawerPeriod, periodKey: ui.draftPeriodKey,
+          title: ui.draftTitle, rangeStart: ui.draftRangeStart, rangeEnd: nowIso, markdown: ui.draftMarkdown,
+          sourceReportIds: ui.draftSourceReports.map((r) => r.id), sourceTaskIds: ui.draftAllTaskIds || [],
+          createdAt: nowIso, updatedAt: nowIso,
+        };
+        state.reports.unshift(rec);
+        ui.drawerViewingReportId = rec.id;
+        ui.anim.newArchiveId = rec.id;
+        showToast(`已保存归档「${rec.title}」，可供上级周期聚合引用`);
+      }
+      renderDashboard();
+      syncDrawerUI();
+    }
+
+    function syncDrawerUI() {
+      document.getElementById('drawerBackdrop').classList.toggle('is-open', ui.drawerOpen);
+      document.getElementById('reportDrawer').classList.toggle('is-open', ui.drawerOpen);
+      if (!ui.drawerOpen) return;
+
+      document.getElementById('drawerHeaderTitle').textContent = ui.drawerViewingReportId
+        ? `已归档 · ${ui.draftTitle}` : `实时聚合 · ${ui.draftTitle}`;
+
+      const periods = ['day', 'week', 'month', 'quarter', 'half_year', 'year'];
+      const traceHtml = ui.drawerViewingReportId
+        ? `<div class="hpw-trace-box"><strong>已归档快照</strong> · 周期 <code>${escapeHtml(ui.draftPeriodKey)}</code> · 支持修改后重新保存，或供上级周期引用。</div>`
+        : `<div class="hpw-trace-box">
+            <div><strong>智能聚合溯源</strong>：${
+              ui.drawerPeriod === 'day'
+                ? `统计今日 00:00 → 现在，共 <strong>${ui.draftSupplementTasks.length}</strong> 条完成任务`
+                : `引用 <strong>${ui.draftSourceReports.length}</strong> 份已归档报告 + <strong>${ui.draftSupplementTasks.length}</strong> 条新增完成任务`
+            }</div>
+            ${ui.draftSourceReports.length ? `<div class="hpw-trace-chips">${ui.draftSourceReports.map((r) => `<span class="hpw-trace-chip">📄 ${escapeHtml(r.title)}</span>`).join('')}</div>` : ''}
+          </div>`;
+
+      document.getElementById('drawerMeta').innerHTML = `
+        <div class="hpw-period-tabs">
+          ${periods.map((p) => `<button class="hpw-period-tab ${ui.drawerPeriod === p ? 'is-active' : ''}" data-switch-period="${p}" type="button">${PERIOD_LABELS[p]}</button>`).join('')}
+        </div>
+        ${traceHtml}
+      `;
+      document.querySelectorAll('[data-switch-period]').forEach((b) => {
+        b.onclick = () => { runAggregateIntoDraft(b.getAttribute('data-switch-period')); syncDrawerUI(); };
+      });
+
+      document.getElementById('modePreviewBtn').classList.toggle('is-active', ui.drawerMode === 'preview');
+      document.getElementById('modeEditBtn').classList.toggle('is-active', ui.drawerMode === 'edit');
+
+      const contentEl = document.getElementById('drawerContent');
+      if (ui.drawerMode === 'edit') {
+        contentEl.innerHTML = `<textarea class="hpw-md-editor" id="mdEditorTextarea">${escapeHtml(ui.draftMarkdown)}</textarea>`;
+        document.getElementById('mdEditorTextarea').oninput = (e) => { ui.draftMarkdown = e.target.value; };
+      } else {
+        contentEl.innerHTML = renderSimpleMarkdown(ui.draftMarkdown);
+      }
+
+      document.getElementById('deleteArchiveBtn').style.display = ui.drawerViewingReportId ? 'inline-flex' : 'none';
+      const existsSame = getVisibleReports().some((r) => r.period === ui.drawerPeriod && r.periodKey === ui.draftPeriodKey);
+      document.getElementById('saveReportBtn').textContent = existsSame ? '💾 更新归档' : '💾 保存归档';
+      document.getElementById('drawerFooterHint').textContent = existsSame ? `当前周期（${ui.draftPeriodKey}）已有归档，保存将覆盖更新` : '保存后将归档至报告库，供上级周期汇总使用';
+    }
+
+    /* =========================================================================
+       主 Dashboard 渲染
+       ========================================================================= */
+    function renderDashboard() {
+      const tasks = getVisibleTasks();
+      const reports = getVisibleReports();
+      const sortedProjects = getSortedProjects();
+      const now = new Date();
+      const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+      const h = now.getHours();
+      const greeting =
+        h < 6  ? '夜深了，早点休息，别太拼啦' :
+        h < 9  ? '早上好，新的一天，元气满满' :
+        h < 12 ? '上午好，专注推进今天的核心目标' :
+        h < 14 ? '中午好，记得好好吃饭、小憩片刻' :
+        h < 18 ? '下午好，稳步向前，保持好节奏' :
+        h < 22 ? '晚上好，忙碌了一天，辛苦啦' :
+                 '夜色已深，收尾整理一下准备休息吧';
+
+      const themeMeta = {
+        system: { icon: '💻', label: '跟随系统' },
+        light:  { icon: '☀️', label: '浅色模式' },
+        dark:   { icon: '🌙', label: '深色模式' },
+      };
+      const curThemeInfo = themeMeta[themeMode] || themeMeta.system;
+      const totalTodo = tasks.filter((t) => !t.done).length;
+      const todayDone = tasks.filter((t) => t.done && isTodayIso(t.completedAt)).length;
+      const todayScope = totalTodo + todayDone;
+      const todayPct = todayScope ? Math.round((todayDone / todayScope) * 100) : 0;
+
+      const badge = document.getElementById('sidebarActiveBadge');
+      badge.textContent = String(totalTodo);
+      badge.style.display = totalTodo > 0 ? 'inline-block' : 'none';
+
+      // 近 7 日趋势
+      const last7 = [];
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date(now); d.setDate(now.getDate() - i);
+        const cnt = tasks.filter((t) => t.done && t.completedAt && isSameDay(new Date(t.completedAt), d)).length;
+        const dn = ['日', '一', '二', '三', '四', '五', '六'];
+        last7.push({ label: i === 0 ? '今' : dn[d.getDay()], dateStr: formatYMD(d), count: cnt, isToday: i === 0 });
+      }
+      const max7 = Math.max(1, ...last7.map((x) => x.count));
+      const sum7 = last7.reduce((a, b) => a + b.count, 0);
+
+      // 本周分类分布
+      const weekStart = getStartOfPeriod('week', now).getTime();
+      const weekDoneTasks = tasks.filter((t) => t.done && t.completedAt && new Date(t.completedAt).getTime() >= weekStart);
+      const catCounts = new Map();
+      for (const t of weekDoneTasks) {
+        const key = t.category || '未分类';
+        catCounts.set(key, (catCounts.get(key) || 0) + 1);
+      }
+      const catMix = Array.from(catCounts.entries())
+        .map(([name, count]) => ({
+          name, count,
+          pct: weekDoneTasks.length ? Math.round((count / weekDoneTasks.length) * 100) : 0,
+          color: getCategoryColor(name === '未分类' ? '' : name),
+        }))
+        .sort((a, b) => b.count - a.count);
+
+      const dayRep = reports.filter((r) => r.period === 'day').length;
+      const weekRep = reports.filter((r) => r.period === 'week').length;
+      const hiRep = reports.filter((r) => !['day', 'week'].includes(r.period)).length;
+
+      const activeProjects = sortedProjects.filter((p) => p.status !== 'done');
+      const doneProjects = sortedProjects.filter((p) => p.status === 'done');
+      const displayedProjects = ui.showDoneProjects ? sortedProjects : activeProjects;
+
+      const selectedProj = ui.selectedProjectId === 'ALL' ? null : getProjectById(ui.selectedProjectId);
+      const scopedTasks = ui.selectedProjectId === 'ALL' ? tasks : tasks.filter((t) => t.projectId === ui.selectedProjectId);
+      const todoTasks = scopedTasks.filter((t) => !t.done);
+      const todayDoneTasks = scopedTasks.filter((t) => t.done && isTodayIso(t.completedAt));
+      const earlierDoneTasks = scopedTasks.filter((t) => t.done && !isTodayIso(t.completedAt));
+
+      const filteredReports = reports.filter((r) => {
+        if (ui.archiveFilter === 'all') return true;
+        if (ui.archiveFilter === 'day') return r.period === 'day';
+        if (ui.archiveFilter === 'week') return r.period === 'week';
+        return !['day', 'week'].includes(r.period);
+      });
+
+      const radius = 20, circ = 2 * Math.PI * radius, dashOffset = circ * (1 - todayPct / 100);
+
+      const renderTaskRow = (t) => {
+        const proj = getProjectById(t.projectId);
+        const timeStr = t.done && t.completedAt ? `完成 ${formatHHMM(t.completedAt)}` : formatHHMM(t.createdAt);
+        const catColor = getCategoryColor(t.category);
+        const animClass =
+          ui.anim.newTaskId === t.id ? 'is-anim-task-enter' :
+          ui.anim.doneTaskId === t.id ? 'is-anim-task-done' : '';
+        return `
+          <div class="hpw-task-item ${t.done ? 'is-done' : ''} ${animClass}" data-task-row="${t.id}">
+            <button class="hpw-checkbox ${t.done ? 'is-checked' : ''}" data-toggle-task="${t.id}" type="button" data-tip="${t.done ? '取消完成标记' : '标记完成'}">
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+            </button>
+            <div class="hpw-task-content">
+              <span class="hpw-task-title">${escapeHtml(t.title)}</span>
+              ${t.category ? `<span class="hpw-cat-badge" style="background:${catColor}20;color:${catColor};border-color:${catColor}40;">${escapeHtml(t.category)}</span>` : ''}
+              ${ui.selectedProjectId === 'ALL' && proj ? `<span class="hpw-proj-tag">${escapeHtml(proj.name)}</span>` : ''}
+            </div>
+            <div class="hpw-task-right">
+              <span class="hpw-task-time">${timeStr}</span>
+              <button class="hpw-task-delete" data-delete-task="${t.id}" type="button" data-tip="删除任务">✕</button>
+            </div>
+          </div>
+        `;
+      };
+
+      const themeSelectHtml = renderCustomSelect({
+        id: 'hero-theme',
+        value: themeMode,
+        align: 'right',
+        tip: '切换主题模式（已自动记住你的偏好）',
+        options: [
+          { value: 'system', icon: '💻', label: '跟随系统' },
+          { value: 'light',  icon: '☀️', label: '浅色模式' },
+          { value: 'dark',   icon: '🌙', label: '深色模式' },
+        ],
+        onChange: (val) => setThemeMode(val),
+      });
+
+      const statusColorMap = {
+        active: 'var(--dsw-alias-success)',
+        paused: 'var(--dsw-alias-warning)',
+        done:   'var(--dsw-alias-text-tertiary)',
+      };
+
+      const projStatusSelectHtml = selectedProj
+        ? renderCustomSelect({
+            id: 'proj-status',
+            value: selectedProj.status,
+            variant: 'pill',
+            extraClass: `status-${selectedProj.status}`,
+            tip: '切换项目状态',
+            options: [
+              { value: 'active', label: '进行中', dotColor: statusColorMap.active },
+              { value: 'paused', label: '已暂停', dotColor: statusColorMap.paused },
+              { value: 'done',   label: '已完成', dotColor: statusColorMap.done },
+            ],
+            onChange: (val) => {
+              selectedProj.status = val;
+              renderDashboard();
+              showToast('已更新项目状态');
+            },
+          })
+        : '';
+
+      if (!getProjectById(ui.quickAddProjectId) && sortedProjects.length) {
+        ui.quickAddProjectId = sortedProjects[0].id;
+      }
+      if (ui.quickAddCategory && !state.categories.some((c) => c.name === ui.quickAddCategory)) {
+        ui.quickAddCategory = '';
+      }
+
+      const quickProjSelectHtml =
+        ui.selectedProjectId === 'ALL'
+          ? renderCustomSelect({
+              id: 'quick-add-proj',
+              value: ui.quickAddProjectId,
+              variant: 'compact',
+              tip: '选择归属项目',
+              options: sortedProjects.map((p) => ({
+                value: p.id,
+                label: p.name,
+                dotColor: statusColorMap[p.status],
+              })),
+              onChange: (val) => {
+                ui.quickAddProjectId = val;
+                renderDashboard();
+              },
+            })
+          : '';
+
+      const quickCatSelectHtml = renderCustomSelect({
+        id: 'quick-add-cat',
+        value: ui.quickAddCategory,
+        variant: 'compact',
+        tip: '选择任务分类（可选）',
+        options: [
+          { value: '', label: '无分类', dotColor: 'var(--dsw-alias-text-tertiary)' },
+          ...state.categories.map((c) => ({ value: c.name, label: c.name, dotColor: c.color })),
+        ],
+        onChange: (val) => {
+          ui.quickAddCategory = val;
+          renderDashboard();
+        },
+      });
+
+      const root = document.getElementById('dashboardRoot');
+      root.innerHTML = `
+        <!-- 顶部英雄栏（时段动态问候语 + 统一封装三选一主题下拉） -->
+        <header class="hpw-hero">
+          <h1 class="hpw-hero-title">
+            <span>${greeting}</span>
+            <span class="hpw-hero-date">${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 ${weekdays[now.getDay()]}</span>
+          </h1>
+          <div class="hpw-hero-actions">
+            ${themeSelectHtml}
+            <button class="hpw-btn" id="quickWeekReportBtn" type="button" data-tip="基于本周已归档日报自动聚合">📊 聚合周报</button>
+            <button class="hpw-btn hpw-btn-primary" id="heroDailyReportBtn" type="button" data-tip="汇总今日 00:00 至当前时刻已完成任务">✨ 生成今日日报</button>
+          </div>
+        </header>
+
+        <!-- 1. 四联 KPI Bento Cards -->
+        <section class="hpw-kpi-grid">
+          <div class="hpw-card hpw-kpi-card">
+            <div class="hpw-kpi-top">
+              <span class="hpw-kpi-label">今日完成进度</span>
+              <span class="hpw-kpi-pill is-success">今日 +${todayDone}</span>
+            </div>
+            <div class="hpw-kpi-main">
+              <div>
+                <div class="hpw-kpi-num ${ui.anim.kpiBump ? 'is-anim-kpi-bump' : ''}">${todayDone}<span style="font-size:14px;color:var(--dsw-alias-text-tertiary);font-weight:500;"> / ${todayScope}</span></div>
+                <div class="hpw-kpi-sub">剩余 ${totalTodo} 项待办</div>
+              </div>
+              <div class="hpw-ring-wrap">
+                <svg width="50" height="50" viewBox="0 0 50 50">
+                  <defs>
+                    <linearGradient id="hpwRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="var(--dsw-alias-brand-primary)" />
+                      <stop offset="100%" stop-color="var(--dsw-alias-brand-secondary)" />
+                    </linearGradient>
+                  </defs>
+                  <circle cx="25" cy="25" r="${radius}" fill="none" stroke="var(--dsw-alias-bg-hover)" stroke-width="5" />
+                  <circle cx="25" cy="25" r="${radius}" fill="none" stroke="url(#hpwRingGrad)" stroke-width="5" stroke-linecap="round"
+                    stroke-dasharray="${circ}" stroke-dashoffset="${dashOffset}" />
+                </svg>
+                <div class="hpw-ring-text">${todayPct}%</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="hpw-card hpw-kpi-card">
+            <div class="hpw-kpi-top">
+              <span class="hpw-kpi-label">近 7 日产出趋势</span>
+              <span class="hpw-kpi-pill">累计 ${sum7} 项</span>
+            </div>
+            <div class="hpw-bars">
+              ${last7.map((d) => `
+                <div class="hpw-bar-col ${d.isToday ? 'is-today' : ''}" data-tip="${d.dateStr}：完成 ${d.count} 项">
+                  <div class="hpw-bar-track"><div class="hpw-bar-fill" style="height:${Math.max(12, Math.round((d.count / max7) * 100))}%;"></div></div>
+                  <span class="hpw-bar-day">${d.label}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <div class="hpw-card hpw-kpi-card">
+            <div class="hpw-kpi-top">
+              <span class="hpw-kpi-label">本周分类分布</span>
+              <span class="hpw-kpi-pill">本周 ${weekDoneTasks.length} 项</span>
+            </div>
+            ${catMix.length ? `
+              <div class="hpw-mix-bar">
+                ${catMix.map((c) => `<div class="hpw-mix-seg" style="width:${c.pct}%;background:${c.color};" data-tip="${escapeHtml(c.name)}：${c.count} 项 (${c.pct}%)"></div>`).join('')}
+              </div>
+              <div class="hpw-mix-legend">
+                ${catMix.slice(0, 3).map((c) => `<span class="hpw-mix-item"><span class="hpw-mix-dot" style="background:${c.color};"></span>${escapeHtml(c.name)} ${c.pct}%</span>`).join('')}
+              </div>
+            ` : `<div class="hpw-kpi-sub">本周暂无已完成任务</div>`}
+          </div>
+
+          <div class="hpw-card hpw-kpi-card" id="kpiArchiveCard" style="cursor:pointer;" data-tip="点击快速打开月报聚合视图">
+            <div class="hpw-kpi-top">
+              <span class="hpw-kpi-label">报告归档库</span>
+              <span class="hpw-kpi-pill is-purple">逐级聚合</span>
+            </div>
+            <div>
+              <div class="hpw-kpi-num">${reports.length}<span style="font-size:13px;color:var(--dsw-alias-text-tertiary);font-weight:500;"> 份</span></div>
+              <div class="hpw-kpi-sub">日报 ${dayRep} · 周报 ${weekRep} · 月/季/年 ${hiRep}</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. 单行紧凑项目轨道（按钮重排：左操作筛选 / 右说明+左右滚动 - 修复 #6） -->
+        <section class="hpw-project-section">
+          <div class="hpw-section-bar">
+            <div class="hpw-section-left">
+              <span class="hpw-section-heading">📁 项目看板</span>
+              <div class="hpw-proj-toolbar-group">
+                <button class="hpw-proj-seg-btn ${ui.selectedProjectId === 'ALL' ? 'is-active' : ''}" data-select-proj="ALL" type="button" data-tip="查看全部项目的任务">全部项目 (${totalTodo})</button>
+                ${doneProjects.length ? `<button class="hpw-proj-seg-btn ${ui.showDoneProjects ? 'is-active' : ''}" id="toggleDoneProjBtn" type="button" data-tip="在轨道中显示或隐藏已完成项目">已完成 (${doneProjects.length})</button>` : ''}
+              </div>
+              <span class="hpw-proj-toolbar-sep"></span>
+              <button class="hpw-btn hpw-btn-accent-soft" id="openNewProjBtn" type="button" data-tip="创建一个新项目">+ 新建项目</button>
+            </div>
+            <div class="hpw-section-right">
+              <span class="hpw-drag-hint">拖拽可调序</span>
+              <button class="hpw-btn hpw-btn-icon" id="stripLeftBtn" type="button" data-tip="向左滚动项目">◀</button>
+              <button class="hpw-btn hpw-btn-icon" id="stripRightBtn" type="button" data-tip="向右滚动项目">▶</button>
+            </div>
+          </div>
+
+          <div class="hpw-project-strip" id="projectStrip">
+            ${displayedProjects.map((p) => {
+              const pt = tasks.filter((t) => t.projectId === p.id);
+              const pTodo = pt.filter((t) => !t.done).length;
+              const pDone = pt.filter((t) => t.done).length;
+              const pct = pt.length ? Math.round((pDone / pt.length) * 100) : 0;
+              return `
+                <div class="hpw-card hpw-proj-card status-${p.status} ${ui.selectedProjectId === p.id ? 'is-selected' : ''} ${ui.anim.newProjectId === p.id ? 'is-anim-proj-enter' : ''}"
+                  data-select-proj="${p.id}" draggable="true" data-drag-proj="${p.id}">
+                  <div class="hpw-proj-top">
+                    <div class="hpw-proj-name-wrap">
+                      <span class="hpw-drag-handle" data-tip="按住拖拽调整顺序">⋮⋮</span>
+                      <span class="hpw-select-dot" style="background:${statusColorMap[p.status]};" data-tip="${p.status === 'active' ? '进行中' : p.status === 'paused' ? '已暂停' : '已完成'}"></span>
+                      <span class="hpw-proj-name" data-tip="${escapeHtml(p.name)}">${escapeHtml(p.name)}</span>
+                    </div>
+                  </div>
+                  <div class="hpw-progress-track"><div class="hpw-progress-fill" style="width:${pct}%;"></div></div>
+                  <div class="hpw-proj-foot">
+                    <span>待办 ${pTodo} · 完成 ${pDone}</span>
+                    <span>${pct}%</span>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </section>
+
+        <!-- 3. 下半区：等高锁高 + 内部独立滚动 -->
+        <section class="hpw-main-grid">
+          <div class="hpw-card hpw-panel">
+            <div class="hpw-panel-header">
+              <div class="hpw-panel-title-group">
+                <h2 class="hpw-panel-title">${selectedProj ? escapeHtml(selectedProj.name) : '🎯 全部聚焦任务'}</h2>
+                ${selectedProj ? projStatusSelectHtml : `<span style="font-size:11.5px;color:var(--dsw-alias-text-tertiary);">${state.projects.length} 个项目</span>`}
+              </div>
+
+              <div style="display:flex;align-items:center;gap:6px;">
+                ${selectedProj ? `
+                  <button class="hpw-repo-chip" id="pickProjRepoBtn" type="button" data-tip="${escapeHtml(selectedProj.repoPath ? '当前绑定：' + selectedProj.repoPath + '（点击重新选择系统目录）' : '点击调用系统目录选择器绑定 Git 仓库')}">
+                    <span>📂</span>
+                    <span>${selectedProj.repoPath ? escapeHtml(selectedProj.repoPath) : '选择仓库目录'}</span>
+                  </button>
+                ` : ''}
+                <button class="hpw-btn hpw-btn-sm" id="openCatManageBtn" type="button" data-tip="自定义增删改任务分类与配色">🏷️ 分类管理</button>
+              </div>
+            </div>
+
+            <form class="hpw-quick-add-box" id="quickAddForm">
+              ${quickProjSelectHtml}
+              ${quickCatSelectHtml}
+              <input class="hpw-quick-add-input" id="quickAddInput" placeholder="输入任务内容，按 Enter 快速录入..." autocomplete="off" />
+              <button class="hpw-btn hpw-btn-sm hpw-btn-primary" type="submit">添加</button>
+            </form>
+
+            <div class="hpw-panel-scroll">
+              <div class="hpw-task-group">
+                <div class="hpw-group-toggle" style="cursor:default;">待办 (${todoTasks.length})</div>
+                ${todoTasks.length ? `<div class="hpw-task-list">${todoTasks.map(renderTaskRow).join('')}</div>` : `<div class="hpw-empty">暂无待办任务，在上方输入并按 Enter 快速添加。</div>`}
+              </div>
+
+              ${todayDoneTasks.length ? `
+                <div class="hpw-task-group">
+                  <button class="hpw-group-toggle" id="toggleTodayDoneBtn" type="button">${ui.showTodayDone ? '▾' : '▸'} 今日已完成 (${todayDoneTasks.length})</button>
+                  ${ui.showTodayDone ? `<div class="hpw-task-list">${todayDoneTasks.map(renderTaskRow).join('')}</div>` : ''}
+                </div>
+              ` : ''}
+
+              ${earlierDoneTasks.length ? `
+                <div class="hpw-task-group">
+                  <button class="hpw-group-toggle" id="toggleEarlierDoneBtn" type="button">${ui.showEarlierDone ? '▾' : '▸'} 更早已完成 (${earlierDoneTasks.length})</button>
+                  ${ui.showEarlierDone ? `<div class="hpw-task-list">${earlierDoneTasks.map(renderTaskRow).join('')}</div>` : ''}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+
+          <div class="hpw-card hpw-panel">
+            <div class="hpw-panel-header">
+              <h2 class="hpw-panel-title">📚 报告归档中心</h2>
+              <div class="hpw-filter-pills">
+                <button class="hpw-filter-pill ${ui.archiveFilter === 'all' ? 'is-active' : ''}" data-archive-filter="all" type="button">全部</button>
+                <button class="hpw-filter-pill ${ui.archiveFilter === 'day' ? 'is-active' : ''}" data-archive-filter="day" type="button">日报</button>
+                <button class="hpw-filter-pill ${ui.archiveFilter === 'week' ? 'is-active' : ''}" data-archive-filter="week" type="button">周报</button>
+                <button class="hpw-filter-pill ${ui.archiveFilter === 'higher' ? 'is-active' : ''}" data-archive-filter="higher" type="button">月报+</button>
+              </div>
+            </div>
+
+            <div class="hpw-panel-scroll" style="gap:7px;">
+              ${filteredReports.length ? filteredReports.map((r) => `
+                <div class="hpw-archive-item ${ui.anim.newArchiveId === r.id ? 'is-anim-archive-enter' : ''}" data-open-archive="${r.id}" data-tip="点击查看、编辑或复制归档报告">
+                  <div class="hpw-archive-top">
+                    <span class="hpw-archive-title">${escapeHtml(r.title)}</span>
+                    <span class="hpw-period-badge p-${r.period}">${PERIOD_LABELS[r.period]}</span>
+                  </div>
+                  <div class="hpw-archive-meta">
+                    <span>${r.sourceReportIds?.length ? `源自 ${r.sourceReportIds.length} 份下级报告` : r.sourceTaskIds?.length ? `覆盖 ${r.sourceTaskIds.length} 项任务` : '已归档快照'}</span>
+                    <span>${formatYMD(new Date(r.updatedAt))} ${formatHHMM(r.updatedAt)}</span>
+                  </div>
+                </div>
+              `).join('') : `<div class="hpw-empty">暂无此类归档报告</div>`}
+            </div>
+
+            <div class="hpw-rollup-shortcuts">
+              <button class="hpw-rollup-btn" data-quick-gen="week" type="button"><span>⚡ 聚合周报</span><span>汇总本周日报</span></button>
+              <button class="hpw-rollup-btn" data-quick-gen="month" type="button"><span>📅 聚合月报</span><span>汇总周报/日报</span></button>
+              <button class="hpw-rollup-btn" data-quick-gen="quarter" type="button"><span>🏆 季/年报</span><span>逐级向上汇总</span></button>
+            </div>
+          </div>
+        </section>
+      `;
+
+      bindDashboardEvents();
+      // 清空一次性动画标记
+      ui.anim.newProjectId = null;
+      ui.anim.newTaskId = null;
+      ui.anim.doneTaskId = null;
+      ui.anim.newArchiveId = null;
+      ui.anim.kpiBump = false;
+    }
+
+    function bindDashboardEvents() {
+      document.getElementById('heroDailyReportBtn')?.addEventListener('click', () => openGenerateDrawer('day'));
+      document.getElementById('quickWeekReportBtn')?.addEventListener('click', () => openGenerateDrawer('week'));
+      document.getElementById('kpiArchiveCard')?.addEventListener('click', () => openGenerateDrawer('month'));
+      document.getElementById('openNewProjBtn')?.addEventListener('click', openNewProjectModal);
+      document.getElementById('openCatManageBtn')?.addEventListener('click', openCategoryModal);
+
+      // 横向滚动控制 + 滚轮横向滚动
+      const strip = document.getElementById('projectStrip');
+      document.getElementById('stripLeftBtn')?.addEventListener('click', () => strip?.scrollBy({ left: -240, behavior: 'smooth' }));
+      document.getElementById('stripRightBtn')?.addEventListener('click', () => strip?.scrollBy({ left: 240, behavior: 'smooth' }));
+      strip?.addEventListener('wheel', (e) => {
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+          strip.scrollLeft += e.deltaY;
+          e.preventDefault();
+        }
+      }, { passive: false });
+
+      // 选择项目
+      document.querySelectorAll('[data-select-proj]').forEach((el) => {
+        el.addEventListener('click', () => {
+          ui.selectedProjectId = el.getAttribute('data-select-proj');
+          renderDashboard();
+        });
+      });
+
+      /* 虚线占位框拖拽排序 (修复 #3) */
+      if (strip) {
+        let draggingId = null;
+        let draggingEl = null;
+        let placeholderEl = null;
+
+        const createPlaceholder = (heightPx) => {
+          const ph = document.createElement('div');
+          ph.className = 'hpw-proj-placeholder';
+          ph.style.minHeight = `${Math.max(72, heightPx)}px`;
+          ph.textContent = '放置到此处';
+          return ph;
+        };
+
+        strip.querySelectorAll('[data-drag-proj]').forEach((card) => {
+          card.addEventListener('dragstart', (e) => {
+            hideTooltip();
+            draggingId = card.getAttribute('data-drag-proj');
+            draggingEl = card;
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', draggingId);
+            const rect = card.getBoundingClientRect();
+            placeholderEl = createPlaceholder(rect.height);
+
+            // 下一帧将原卡片收起并替换为虚线占位框，保留拖拽快照
+            requestAnimationFrame(() => {
+              if (!draggingEl || !placeholderEl) return;
+              strip.insertBefore(placeholderEl, draggingEl);
+              draggingEl.classList.add('is-drag-source');
+            });
+          });
+
+          card.addEventListener('dragend', () => {
+            if (!draggingEl) return;
+            if (placeholderEl && placeholderEl.parentNode === strip) {
+              strip.insertBefore(draggingEl, placeholderEl);
+              placeholderEl.remove();
+            }
+            draggingEl.classList.remove('is-drag-source');
+
+            // 读取最新 DOM 顺序并持久化
+            const orderedIds = Array.from(strip.querySelectorAll('[data-drag-proj]')).map((el) => el.getAttribute('data-drag-proj'));
+            const prevIds = getSortedProjects().filter((p) => ui.showDoneProjects || p.status !== 'done').map((p) => p.id);
+            const changed = orderedIds.some((id, i) => id !== prevIds[i]);
+
+            draggingId = null;
+            draggingEl = null;
+            placeholderEl = null;
+
+            if (changed) {
+              applyVisibleProjectOrder(orderedIds);
+              showToast('已更新项目排序');
+            }
+          });
+        });
+
+        strip.addEventListener('dragover', (e) => {
+          if (!draggingId || !placeholderEl) return;
+          e.preventDefault();
+          e.dataTransfer.dropEffect = 'move';
+
+          const cards = Array.from(strip.querySelectorAll('[data-drag-proj]:not(.is-drag-source)'));
+          let insertBeforeEl = null;
+          for (const c of cards) {
+            const box = c.getBoundingClientRect();
+            const midX = box.left + box.width / 2;
+            if (e.clientX < midX) {
+              insertBeforeEl = c;
+              break;
+            }
+          }
+
+          if (insertBeforeEl) {
+            if (placeholderEl.nextSibling !== insertBeforeEl) {
+              strip.insertBefore(placeholderEl, insertBeforeEl);
+            }
+          } else {
+            strip.appendChild(placeholderEl);
+          }
+        });
+
+        strip.addEventListener('drop', (e) => {
+          if (draggingId) e.preventDefault();
+        });
+      }
+
+      document.getElementById('toggleDoneProjBtn')?.addEventListener('click', () => {
+        ui.showDoneProjects = !ui.showDoneProjects;
+        renderDashboard();
+      });
+
+      // 直接调用系统原生目录选择
+      document.getElementById('pickProjRepoBtn')?.addEventListener('click', () => {
+        const proj = getProjectById(ui.selectedProjectId);
+        if (!proj) return;
+        pickSystemDirectory((picked) => {
+          proj.repoPath = picked;
+          renderDashboard();
+        });
+      });
+
+      // 快速添加任务（带入场动效）
+      document.getElementById('quickAddForm')?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('quickAddInput');
+        const title = input.value.trim();
+        if (!title) return;
+        const targetProjId = ui.selectedProjectId === 'ALL' ? ui.quickAddProjectId : ui.selectedProjectId;
+        const category = ui.quickAddCategory || '';
+        const newId = 't-' + Date.now();
+        state.tasks.unshift({
+          id: newId,
+          projectId: targetProjId,
+          category: category || undefined,
+          title,
+          done: false,
+          createdAt: new Date().toISOString(),
+        });
+        ui.anim.newTaskId = newId;
+        ui.anim.kpiBump = true;
+        renderDashboard();
+        document.getElementById('quickAddInput')?.focus();
+      });
+
+      // 勾选完成 / 取消完成（先播放弹跳与退场微动效，再落位新分组）
+      document.querySelectorAll('[data-toggle-task]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-toggle-task');
+          const task = state.tasks.find((t) => t.id === id);
+          if (!task) return;
+          const row = btn.closest('.hpw-task-item');
+          const willBeDone = !task.done;
+
+          if (row && willBeDone) {
+            btn.classList.add('is-checked');
+            row.classList.add('is-anim-completing');
+            setTimeout(() => {
+              task.done = true;
+              task.completedAt = new Date().toISOString();
+              ui.anim.doneTaskId = task.id;
+              ui.anim.kpiBump = true;
+              renderDashboard();
+              if (ui.drawerOpen && !ui.drawerViewingReportId) {
+                runAggregateIntoDraft(ui.drawerPeriod);
+                syncDrawerUI();
+              }
+            }, 220);
+          } else {
+            task.done = false;
+            task.completedAt = undefined;
+            ui.anim.newTaskId = task.id;
+            ui.anim.kpiBump = true;
+            renderDashboard();
+            if (ui.drawerOpen && !ui.drawerViewingReportId) {
+              runAggregateIntoDraft(ui.drawerPeriod);
+              syncDrawerUI();
+            }
+          }
+        });
+      });
+
+      // 软删除（先播放右滑折叠退场，再移除并支持撤销入场）
+      document.querySelectorAll('[data-delete-task]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = btn.getAttribute('data-delete-task');
+          const task = state.tasks.find((t) => t.id === id);
+          if (!task) return;
+          const row = btn.closest('.hpw-task-item');
+          const commitDelete = () => {
+            task.deletedAt = new Date().toISOString();
+            ui.lastDeletedTask = task;
+            ui.anim.kpiBump = true;
+            renderDashboard();
+            showToast('已删除任务', '撤销', () => {
+              if (ui.lastDeletedTask) {
+                const restoredId = ui.lastDeletedTask.id;
+                delete ui.lastDeletedTask.deletedAt;
+                ui.lastDeletedTask = null;
+                ui.anim.newTaskId = restoredId;
+                ui.anim.kpiBump = true;
+                renderDashboard();
+              }
+            });
+          };
+
+          if (row) {
+            row.style.maxHeight = `${row.offsetHeight}px`;
+            requestAnimationFrame(() => row.classList.add('is-anim-exit'));
+            setTimeout(commitDelete, 210);
+          } else {
+            commitDelete();
+          }
+        });
+      });
+
+      document.getElementById('toggleTodayDoneBtn')?.addEventListener('click', () => { ui.showTodayDone = !ui.showTodayDone; renderDashboard(); });
+      document.getElementById('toggleEarlierDoneBtn')?.addEventListener('click', () => { ui.showEarlierDone = !ui.showEarlierDone; renderDashboard(); });
+
+      document.querySelectorAll('[data-archive-filter]').forEach((btn) => {
+        btn.addEventListener('click', () => { ui.archiveFilter = btn.getAttribute('data-archive-filter'); renderDashboard(); });
+      });
+      document.querySelectorAll('[data-open-archive]').forEach((el) => {
+        el.addEventListener('click', () => openArchiveDrawer(el.getAttribute('data-open-archive')));
+      });
+      document.querySelectorAll('[data-quick-gen]').forEach((btn) => {
+        btn.addEventListener('click', () => openGenerateDrawer(btn.getAttribute('data-quick-gen')));
+      });
+    }
+
+    /* =========================================================================
+       全局事件绑定
+       ========================================================================= */
+    document.getElementById('closeDrawerBtn').onclick = closeDrawer;
+    document.getElementById('drawerBackdrop').onclick = closeDrawer;
+    document.getElementById('modalBackdrop').onclick = (e) => { if (e.target.id === 'modalBackdrop') closeModal(); };
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        if (activeSelectId) closeCustomSelect();
+        else if (colorPopoverOpen) closeColorPopover();
+        else if (ui.activeModal) closeModal();
+        else if (ui.drawerOpen) closeDrawer();
+      }
+    });
+
+    document.getElementById('modePreviewBtn').onclick = () => { ui.drawerMode = 'preview'; syncDrawerUI(); };
+    document.getElementById('modeEditBtn').onclick = () => { ui.drawerMode = 'edit'; syncDrawerUI(); };
+    document.getElementById('reaggregateBtn').onclick = () => { runAggregateIntoDraft(ui.drawerPeriod); syncDrawerUI(); showToast(`已重新聚合${PERIOD_LABELS[ui.drawerPeriod]}`); };
+    document.getElementById('saveReportBtn').onclick = saveCurrentDraftToArchive;
+    document.getElementById('deleteArchiveBtn').onclick = () => {
+      const rec = state.reports.find((r) => r.id === ui.drawerViewingReportId);
+      if (!rec) return;
+      rec.archivedAt = new Date().toISOString();
+      closeDrawer();
+      renderDashboard();
+      showToast(`已移除归档「${rec.title}」`);
+    };
+    document.getElementById('copyReportBtn').onclick = async () => {
+      const btn = document.getElementById('copyReportBtn');
+      try { await navigator.clipboard.writeText(ui.draftMarkdown); } catch {
+        const ta = document.createElement('textarea'); ta.value = ui.draftMarkdown;
+        document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      }
+      const prev = btn.textContent; btn.textContent = '✓ 已复制';
+      setTimeout(() => (btn.textContent = prev), 1800);
+    };
+
+    let aiIdx = 0;
+    const aiSamples = [
+      { cat: '迭代开发', title: 'AI 工具写入：补充 ReportRecord 单元测试用例' },
+      { cat: '日常运维', title: 'AI 工具写入：核实 cordis.patch.yml 加载配置' },
+      { cat: '文档编写', title: 'AI 工具写入：整理本月周报关键成果摘要' },
+    ];
+    document.getElementById('simulateAiToolBtn').onclick = () => {
+      const target = getSortedProjects()[0];
+      const item = aiSamples[aiIdx++ % aiSamples.length];
+      const newId = 't-ai-' + Date.now();
+      state.tasks.unshift({
+        id: newId,
+        projectId: target.id,
+        category: item.cat,
+        title: item.title,
+        done: false,
+        createdAt: new Date().toISOString(),
+      });
+      ui.anim.newTaskId = newId;
+      ui.anim.kpiBump = true;
+      renderDashboard();
+      showToast(`AI 工具已向「${target.name}」写入 1 条任务`);
+    };
+
+    renderDashboard();
+  </script>
+</body>
+</html>
