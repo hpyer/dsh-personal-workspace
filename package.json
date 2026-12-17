@@ -8,6 +8,7 @@
     ".": "./dist/host/index.js",
     "./client": "./dist/client/index.js",
     "./icon": "./icon.svg",
+    "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json"
   },
   "files": [
@@ -15,8 +16,17 @@
     "locale",
     "icon.svg",
     "cordis.patch.yml",
+    "README.md",
     "docs/DETAIL.md"
   ],
+  "dsh": {
+    "client": {
+      "platform": "web"
+    },
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
   "engines": {
     "node": ">=22",
     "dsh": "^0.3.0-rc.2"

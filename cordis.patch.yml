@@ -1,3 +1,4 @@
-- id: personal-workspace
-  name: "@hpyer/dsh-personal-workspace"
-  config: {}
+- insert:
+    - id: personal-workspace
+      name: "@hpyer/dsh-personal-workspace"
+      config: {}
