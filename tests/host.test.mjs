@@ -235,33 +235,29 @@ test('HTTP routes support inspect-directory, project rename with task sync, and 
     assert.equal(t1.projectName, '项目 Alpha');
 
     // 3. 重命名项目：不同步修改历史任务
-    await invokeRoute(
-      'PATCH',
-      `/hpyer-personal-workspace/api/projects/${p1.id}`,
-      { name: '项目 Beta', syncTaskProjectName: false },
-      { id: p1.id },
-    );
+    await invokeRoute('POST', '/hpyer-personal-workspace/api/project-update', {
+      id: p1.id,
+      name: '项目 Beta',
+      syncTaskProjectName: false,
+    });
     let state = (await invokeRoute('GET', '/hpyer-personal-workspace/api/state')).data;
     assert.equal(state.projects.find((p) => p.id === p1.id).name, '项目 Beta');
     assert.equal(state.tasks.find((t) => t.id === t1.id).projectName, '项目 Alpha');
 
     // 4. 重命名项目：同步修改历史任务（默认行为）
-    await invokeRoute(
-      'PATCH',
-      `/hpyer-personal-workspace/api/projects/${p1.id}`,
-      { name: '项目 Gamma', syncTaskProjectName: true },
-      { id: p1.id },
-    );
+    await invokeRoute('POST', '/hpyer-personal-workspace/api/project-update', {
+      id: p1.id,
+      name: '项目 Gamma',
+      syncTaskProjectName: true,
+    });
     state = (await invokeRoute('GET', '/hpyer-personal-workspace/api/state')).data;
     assert.equal(state.tasks.find((t) => t.id === t1.id).projectName, '项目 Gamma');
 
     // 5. 删除项目：默认不删除历史任务，任务保留并保留原项目名快照
-    const delKeep = await invokeRoute(
-      'POST',
-      `/hpyer-personal-workspace/api/projects/${p1.id}/delete`,
-      { deleteTasks: false },
-      { id: p1.id },
-    );
+    const delKeep = await invokeRoute('POST', '/hpyer-personal-workspace/api/project-delete', {
+      id: p1.id,
+      deleteTasks: false,
+    });
     assert.equal(delKeep.statusCode, 200);
     assert.equal(delKeep.data.deletedTaskCount, 0);
     state = (await invokeRoute('GET', '/hpyer-personal-workspace/api/state')).data;
@@ -278,12 +274,10 @@ test('HTTP routes support inspect-directory, project rename with task sync, and 
         title: '将被同步删除的任务',
       })
     ).data.task;
-    const delAll = await invokeRoute(
-      'POST',
-      `/hpyer-personal-workspace/api/projects/${p2.id}/delete`,
-      { deleteTasks: true },
-      { id: p2.id },
-    );
+    const delAll = await invokeRoute('POST', '/hpyer-personal-workspace/api/project-delete', {
+      id: p2.id,
+      deleteTasks: true,
+    });
     assert.equal(delAll.statusCode, 200);
     assert.equal(delAll.data.deletedTaskCount, 1);
     state = (await invokeRoute('GET', '/hpyer-personal-workspace/api/state')).data;
@@ -381,7 +375,7 @@ test('HTTP routes support reading git commits, deduplicated batch import, and ed
     };
 
     // 1. 非 Git 目录优雅降级
-    const nonGitRes = await invokeRoute('POST', '/hpyer-personal-workspace/api/git/commits', {
+    const nonGitRes = await invokeRoute('POST', '/hpyer-personal-workspace/api/git-commits', {
       repoPath: nonGitDir,
     });
     assert.equal(nonGitRes.statusCode, 200);
@@ -389,7 +383,7 @@ test('HTTP routes support reading git commits, deduplicated batch import, and ed
     assert.equal(nonGitRes.data.commits.length, 0);
 
     // 2. 读取 Git 提交并验证规范前缀剔除、分类推断与 trailer 清理
-    const gitRes = await invokeRoute('POST', '/hpyer-personal-workspace/api/git/commits', {
+    const gitRes = await invokeRoute('POST', '/hpyer-personal-workspace/api/git-commits', {
       repoPath: repoDir,
       onlyMine: true,
     });
@@ -424,9 +418,8 @@ test('HTTP routes support reading git commits, deduplicated batch import, and ed
 
     const firstImport = await invokeRoute(
       'POST',
-      `/hpyer-personal-workspace/api/projects/${proj.id}/import-commits`,
-      { commits: importPayload },
-      { id: proj.id },
+      '/hpyer-personal-workspace/api/project-import-commits',
+      { projectId: proj.id, commits: importPayload },
     );
     assert.equal(firstImport.statusCode, 201);
     assert.equal(firstImport.data.importedCount, 2);
@@ -436,35 +429,41 @@ test('HTTP routes support reading git commits, deduplicated batch import, and ed
 
     const secondImport = await invokeRoute(
       'POST',
-      `/hpyer-personal-workspace/api/projects/${proj.id}/import-commits`,
-      { commits: importPayload },
-      { id: proj.id },
+      '/hpyer-personal-workspace/api/project-import-commits',
+      { projectId: proj.id, commits: importPayload },
     );
     assert.equal(secondImport.data.importedCount, 0);
     assert.equal(secondImport.data.skippedCount, 2);
 
     // 4. 手动编辑与清空任务备注
     const targetTask = firstImport.data.tasks[0];
-    const edited = await invokeRoute(
-      'POST',
-      `/hpyer-personal-workspace/api/tasks/${targetTask.id}/update`,
-      { note: '手动补充的新备注内容' },
-      { id: targetTask.id },
-    );
+    const edited = await invokeRoute('POST', '/hpyer-personal-workspace/api/task-update', {
+      id: targetTask.id,
+      note: '手动补充的新备注内容',
+    });
     assert.equal(edited.statusCode, 200);
     assert.equal(edited.data.task.note, '手动补充的新备注内容');
 
-    const cleared = await invokeRoute(
-      'POST',
-      `/hpyer-personal-workspace/api/tasks/${targetTask.id}/update`,
-      { note: '' },
-      { id: targetTask.id },
-    );
+    const cleared = await invokeRoute('POST', '/hpyer-personal-workspace/api/task-update', {
+      id: targetTask.id,
+      note: '',
+    });
     assert.equal(cleared.data.task.note, undefined);
 
-    // 5. 校验所有带路径参数的路由路径唯一，避免与 DSH 路由器发生重复注册冲突
-    const paramPaths = routes.map((r) => r.path).filter((p) => p.includes(':'));
-    assert.equal(paramPaths.length, new Set(paramPaths).size);
+    // 5. 校验所有路由均为扁平静态路径且无任何前缀重叠，彻底杜绝 DSH 路由冲突
+    const allPaths = routes.map((r) => r.path);
+    assert.equal(allPaths.length, new Set(allPaths).size);
+    for (const p of allPaths) {
+      assert.equal(p.includes(':'), false, `Route should not contain :param: ${p}`);
+      for (const other of allPaths) {
+        if (p === other) continue;
+        assert.equal(
+          other.startsWith(`${p}/`),
+          false,
+          `Route prefix overlap: ${p} vs ${other}`,
+        );
+      }
+    }
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
