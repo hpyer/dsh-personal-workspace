@@ -550,7 +550,7 @@ const CSS_TEXT = `
 .hpw-select-trigger.is-pill.status-done   { background: var(--hpw-bg-hover); color: var(--hpw-text-secondary); }
 .hpw-select-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hpw-select-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
-.hpw-select-caret { font-size: 10px; opacity: 0.7; flex-shrink: 0; transition: transform 0.14s ease; }
+.hpw-select-caret { display: inline-flex; align-items: center; justify-content: center; opacity: 0.72; flex-shrink: 0; transition: transform 0.14s ease; }
 .hpw-select-trigger.is-open .hpw-select-caret { transform: rotate(180deg); }
 
 .hpw-select-menu {
