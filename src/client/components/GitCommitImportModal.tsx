@@ -74,6 +74,8 @@ export const GitCommitImportModal: React.FC<GitCommitImportModalProps> = ({
   });
 
   const skipFirstFetchRef = useRef(Boolean(initialCommits));
+  const existingHashesRef = useRef(existingCommitHashes);
+  existingHashesRef.current = existingCommitHashes;
 
   const fetchCommits = useCallback(
     async (since: string, until: string, mine: boolean) => {
@@ -98,9 +100,10 @@ export const GitCommitImportModal: React.FC<GitCommitImportModalProps> = ({
           setLoadError(res.error);
         }
         setCommits(res.commits);
+        const existingSet = existingHashesRef.current;
         const nextSelected = new Set<string>();
         for (const c of res.commits) {
-          if (!existingCommitHashes.has(c.hash)) nextSelected.add(c.hash);
+          if (!existingSet.has(c.hash)) nextSelected.add(c.hash);
         }
         setSelectedHashes(nextSelected);
       } catch (err) {
@@ -110,7 +113,7 @@ export const GitCommitImportModal: React.FC<GitCommitImportModalProps> = ({
         setLoading(false);
       }
     },
-    [project.repoPath, existingCommitHashes],
+    [project.repoPath],
   );
 
   useEffect(() => {
