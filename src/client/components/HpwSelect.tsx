@@ -1,8 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 export interface SelectOption {
   value: string;
   label: string;
+  group?: string;
   dotColor?: string;
   icon?: string;
 }
@@ -27,6 +28,7 @@ export const HpwSelect: React.FC<HpwSelectProps> = ({
   onChange,
 }) => {
   const [open, setOpen] = useState(false);
+  const [positioned, setPositioned] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number; minWidth: number }>({
     top: 0,
     left: 0,
@@ -37,32 +39,53 @@ export const HpwSelect: React.FC<HpwSelectProps> = ({
 
   const current = options.find((o) => o.value === value) ?? options[0] ?? { value: '', label: '' };
 
+  useLayoutEffect(() => {
+    if (!open) {
+      setPositioned(false);
+      return;
+    }
+
+    const trigger = triggerRef.current;
+    const menu = menuRef.current;
+    if (!trigger || !menu) return;
+
+    // 同步在首次绘制前测量包含块偏移（如 backdrop-filter 遮罩），测量时临时关闭动画避免 scale 影响 getBoundingClientRect
+    menu.style.animation = 'none';
+    menu.style.transform = 'none';
+    menu.style.top = '0px';
+    menu.style.left = '0px';
+    const rect = trigger.getBoundingClientRect();
+    const minWidth = Math.max(138, rect.width);
+    menu.style.minWidth = `${minWidth}px`;
+
+    const originRect = menu.getBoundingClientRect();
+    const cbLeft = originRect.left;
+    const cbTop = originRect.top;
+
+    let top = rect.bottom + 6;
+    if (top + originRect.height > window.innerHeight - 10) {
+      top = Math.max(10, rect.top - originRect.height - 6);
+    }
+    let left = align === 'right' ? rect.right - originRect.width : rect.left;
+    if (left + originRect.width > window.innerWidth - 10) {
+      left = window.innerWidth - originRect.width - 10;
+    }
+    if (left < 10) left = 10;
+
+    const finalTop = top - cbTop;
+    const finalLeft = left - cbLeft;
+    menu.style.top = `${finalTop}px`;
+    menu.style.left = `${finalLeft}px`;
+    menu.style.animation = '';
+    menu.style.transform = '';
+    menu.style.visibility = 'visible';
+
+    setPos({ top: finalTop, left: finalLeft, minWidth });
+    setPositioned(true);
+  }, [open, align, options.length]);
+
   useEffect(() => {
     if (!open) return;
-
-    const updatePosition = () => {
-      const trigger = triggerRef.current;
-      const menu = menuRef.current;
-      if (!trigger || !menu) return;
-      const rect = trigger.getBoundingClientRect();
-      const menuRect = menu.getBoundingClientRect();
-      let top = rect.bottom + 6;
-      if (top + menuRect.height > window.innerHeight - 10) {
-        top = Math.max(10, rect.top - menuRect.height - 6);
-      }
-      let left = align === 'right' ? rect.right - menuRect.width : rect.left;
-      if (left + menuRect.width > window.innerWidth - 10) {
-        left = window.innerWidth - menuRect.width - 10;
-      }
-      if (left < 10) left = 10;
-      setPos({
-        top,
-        left,
-        minWidth: Math.max(138, rect.width),
-      });
-    };
-
-    requestAnimationFrame(updatePosition);
 
     const handleDown = (e: MouseEvent) => {
       const target = e.target as Node;
@@ -107,14 +130,6 @@ export const HpwSelect: React.FC<HpwSelectProps> = ({
         className={`hpw-select-trigger ${variantClass} ${extraClass} ${open ? 'is-open' : ''}`}
         data-tip={tip}
         onClick={() => {
-          if (!open && triggerRef.current) {
-            const rect = triggerRef.current.getBoundingClientRect();
-            setPos({
-              top: rect.bottom + 6,
-              left: rect.left,
-              minWidth: Math.max(138, rect.width),
-            });
-          }
           setOpen((prev) => !prev);
         }}
       >
@@ -148,31 +163,48 @@ export const HpwSelect: React.FC<HpwSelectProps> = ({
           ref={menuRef}
           className="hpw-select-menu"
           role="listbox"
-          style={{ top: pos.top, left: pos.left, minWidth: pos.minWidth }}
+          style={{
+            top: pos.top,
+            left: pos.left,
+            minWidth: pos.minWidth,
+            maxWidth: 'calc(100vw - 20px)',
+            visibility: positioned ? 'visible' : 'hidden',
+          }}
         >
-          {options.map((opt) => {
+          {options.map((opt, idx) => {
             const active = opt.value === value;
+            const prevGroup = idx > 0 ? options[idx - 1].group : undefined;
+            const showGroupHeader = Boolean(opt.group && opt.group !== prevGroup);
             return (
-              <button
-                key={opt.value}
-                type="button"
-                className={`hpw-select-option ${active ? 'is-active' : ''}`}
-                onClick={() => {
-                  setOpen(false);
-                  onChange(opt.value);
-                }}
-              >
-                <span className="hpw-select-option-left">
-                  {opt.dotColor ? (
-                    <span className="hpw-select-dot" style={{ background: opt.dotColor }} />
-                  ) : null}
-                  {opt.icon ? <span>{opt.icon}</span> : null}
-                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {opt.label}
+              <React.Fragment key={opt.value}>
+                {showGroupHeader ? (
+                  <div
+                    className={`hpw-select-group-label ${idx > 0 ? 'has-divider' : ''}`}
+                    role="presentation"
+                  >
+                    {opt.group}
+                  </div>
+                ) : null}
+                <button
+                  type="button"
+                  className={`hpw-select-option ${active ? 'is-active' : ''}`}
+                  onClick={() => {
+                    setOpen(false);
+                    onChange(opt.value);
+                  }}
+                >
+                  <span className="hpw-select-option-left">
+                    {opt.dotColor ? (
+                      <span className="hpw-select-dot" style={{ background: opt.dotColor }} />
+                    ) : null}
+                    {opt.icon ? <span>{opt.icon}</span> : null}
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {opt.label}
+                    </span>
                   </span>
-                </span>
-                <span>{active ? '✓' : ''}</span>
-              </button>
+                  <span>{active ? '✓' : ''}</span>
+                </button>
+              </React.Fragment>
             );
           })}
         </div>
