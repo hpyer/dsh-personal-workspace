@@ -1952,18 +1952,6 @@ export const Dashboard: React.FC = () => {
                     ) : null}
                   </div>
                 ) : null}
-                <button
-                  type="button"
-                  className="hpw-btn hpw-btn-sm"
-                  style={{ flexShrink: 0 }}
-                  data-tip="自定义增删改任务分类与配色"
-                  onClick={() => {
-                    setSettingsInitialTab('categories');
-                    setSettingsOpen(true);
-                  }}
-                >
-                  🏷️ 分类管理
-                </button>
                 {selectedProj ? (
                   <button
                     type="button"
