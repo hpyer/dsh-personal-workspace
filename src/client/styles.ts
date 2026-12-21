@@ -1223,8 +1223,9 @@ const CSS_TEXT = `
   position: absolute; top: 0; right: 0; bottom: 0; width: 560px; max-width: 100%;
   background: var(--hpw-bg-elevated); border-left: 1px solid var(--hpw-border-strong);
   box-shadow: var(--hpw-shadow-md); transform: translateX(100%);
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1); z-index: 35; display: flex; flex-direction: column;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), width 0.22s cubic-bezier(0.22, 1, 0.36, 1); z-index: 35; display: flex; flex-direction: column;
 }
+.hpw-drawer.is-comparing { width: min(920px, 94vw); }
 .hpw-drawer.is-open { transform: translateX(0); }
 .hpw-drawer-header { height: 52px; padding: 0 20px; border-bottom: 1px solid var(--hpw-border-primary); display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
 .hpw-drawer-title { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
@@ -1240,6 +1241,27 @@ const CSS_TEXT = `
 .hpw-segmented-btn { height: 25px; padding: 0 10px; border: none; border-radius: 6px; background: transparent; color: var(--hpw-text-secondary); font-size: 12px; cursor: pointer; }
 .hpw-segmented-btn.is-active { background: var(--hpw-bg-card-hover); color: var(--hpw-text-primary); font-weight: 600; }
 .hpw-drawer-content { flex: 1; overflow-y: auto; padding: 16px 20px 24px; }
+.hpw-drawer-content.is-comparing { padding: 14px 18px; display: flex; flex-direction: column; overflow: hidden; }
+.hpw-diff-stats { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; height: 24px; border-radius: 6px; background: var(--hpw-bg-primary); border: 1px solid var(--hpw-border-subtle); font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 11.5px; font-weight: 600; }
+.hpw-diff-stats .is-add { color: var(--hpw-success); }
+.hpw-diff-stats .is-del { color: var(--hpw-danger); }
+.hpw-compare-split { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.hpw-compare-col { min-height: 0; display: flex; flex-direction: column; border-radius: 10px; border: 1px solid var(--hpw-border-primary); background: var(--hpw-bg-card); overflow: hidden; }
+.hpw-compare-col.is-optimized { border-color: var(--hpw-brand-primary); box-shadow: 0 0 0 1px var(--hpw-brand-soft); }
+.hpw-compare-col-head { flex-shrink: 0; padding: 8px 12px; border-bottom: 1px solid var(--hpw-border-subtle); background: var(--hpw-bg-primary); display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; font-weight: 600; color: var(--hpw-text-primary); }
+.hpw-compare-badge { font-size: 11px; font-weight: 500; padding: 1px 7px; border-radius: 999px; background: var(--hpw-bg-hover); color: var(--hpw-text-secondary); max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hpw-compare-badge.is-brand { background: var(--hpw-brand-soft); color: var(--hpw-brand-hover); }
+.hpw-compare-col-body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 14px 18px; }
+.hpw-diff-view { flex: 1; min-height: 0; overflow-y: auto; border-radius: 10px; border: 1px solid var(--hpw-border-primary); background: var(--hpw-bg-primary); padding: 8px 0; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 12px; line-height: 1.65; }
+.hpw-diff-line { display: flex; gap: 8px; padding: 1px 12px; white-space: pre-wrap; word-break: break-word; }
+.hpw-diff-line.is-add { background: rgba(16, 185, 129, 0.14); color: var(--hpw-text-primary); }
+.hpw-diff-line.is-remove { background: rgba(239, 68, 68, 0.13); color: var(--hpw-text-secondary); text-decoration: line-through; text-decoration-color: rgba(239, 68, 68, 0.45); }
+.hpw-diff-line.is-equal { color: var(--hpw-text-secondary); }
+.hpw-diff-sign { flex-shrink: 0; width: 12px; user-select: none; font-weight: 700; text-align: center; }
+.hpw-diff-line.is-add .hpw-diff-sign { color: var(--hpw-success); }
+.hpw-diff-line.is-remove .hpw-diff-sign { color: var(--hpw-danger); }
+.hpw-diff-text { flex: 1; min-width: 0; }
+@media (max-width: 720px) { .hpw-compare-split { grid-template-columns: 1fr; } }
 .hpw-md-preview { line-height: 1.65; font-size: 13.5px; }
 .hpw-md-preview h1 { margin: 0 0 8px; font-size: 18px; }
 .hpw-md-preview h2 { margin: 16px 0 8px; font-size: 14px; padding-bottom: 5px; border-bottom: 1px solid var(--hpw-border-subtle); color: var(--hpw-brand-hover); }

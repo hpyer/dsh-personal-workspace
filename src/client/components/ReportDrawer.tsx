@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { api } from '../api';
 import type { GeneratedReport, ReportPeriod, ReportRecord } from '../types';
 import { PERIOD_LABELS } from '../utils';
@@ -17,6 +17,17 @@ interface ReportDrawerProps {
   onToast: (msg: string) => void;
 }
 
+interface PendingOptimize {
+  original: string;
+  optimized: string;
+  model: string;
+}
+
+interface DiffLine {
+  type: 'equal' | 'add' | 'remove';
+  text: string;
+}
+
 const ALL_PERIODS: ReportPeriod[] = [
   'day',
   'week',
@@ -25,6 +36,56 @@ const ALL_PERIODS: ReportPeriod[] = [
   'half_year',
   'year',
 ];
+
+function computeLineDiff(original: string, optimized: string): DiffLine[] {
+  const a = original.replace(/\r\n/g, '\n').split('\n');
+  const b = optimized.replace(/\r\n/g, '\n').split('\n');
+  const m = a.length;
+  const n = b.length;
+
+  // 防止极端超长文本占用过多内存
+  if (m * n > 250_000) {
+    return [
+      ...a.map((text): DiffLine => ({ type: 'remove', text })),
+      ...b.map((text): DiffLine => ({ type: 'add', text })),
+    ];
+  }
+
+  const dp: Uint32Array[] = Array.from({ length: m + 1 }, () => new Uint32Array(n + 1));
+  for (let i = m - 1; i >= 0; i--) {
+    for (let j = n - 1; j >= 0; j--) {
+      if (a[i] === b[j]) {
+        dp[i][j] = dp[i + 1][j + 1] + 1;
+      } else {
+        dp[i][j] = dp[i + 1][j] >= dp[i][j + 1] ? dp[i + 1][j] : dp[i][j + 1];
+      }
+    }
+  }
+
+  const result: DiffLine[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < m && j < n) {
+    if (a[i] === b[j]) {
+      result.push({ type: 'equal', text: a[i] });
+      i++;
+      j++;
+    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
+      result.push({ type: 'remove', text: a[i] });
+      i++;
+    } else {
+      result.push({ type: 'add', text: b[j] });
+      j++;
+    }
+  }
+  while (i < m) {
+    result.push({ type: 'remove', text: a[i++] });
+  }
+  while (j < n) {
+    result.push({ type: 'add', text: b[j++] });
+  }
+  return result;
+}
 
 function renderMarkdownBlocks(md: string): React.ReactNode {
   const lines = md.split('\n');
@@ -95,6 +156,8 @@ export const ReportDrawer: React.FC<ReportDrawerProps> = ({
   const [mode, setMode] = useState<'preview' | 'edit'>('preview');
   const [draftMarkdown, setDraftMarkdown] = useState('');
   const [beforeOptimizeMarkdown, setBeforeOptimizeMarkdown] = useState<string | null>(null);
+  const [pendingOptimize, setPendingOptimize] = useState<PendingOptimize | null>(null);
+  const [compareView, setCompareView] = useState<'split' | 'diff'>('split');
   const [optimizing, setOptimizing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -102,55 +165,58 @@ export const ReportDrawer: React.FC<ReportDrawerProps> = ({
   const activeTitle = viewingRecord?.title ?? generated?.title ?? '工作报告';
   const activePeriodKey = viewingRecord?.periodKey ?? generated?.periodKey ?? '';
 
+  const diffLines = useMemo<DiffLine[]>(() => {
+    if (!pendingOptimize) return [];
+    return computeLineDiff(pendingOptimize.original, pendingOptimize.optimized);
+  }, [pendingOptimize]);
+
+  const diffStats = useMemo(() => {
+    let added = 0;
+    let removed = 0;
+    for (const line of diffLines) {
+      if (line.type === 'add') added++;
+      else if (line.type === 'remove') removed++;
+    }
+    return { added, removed };
+  }, [diffLines]);
+
   useEffect(() => {
     if (viewingRecord) {
       setDraftMarkdown(viewingRecord.markdown);
       setBeforeOptimizeMarkdown(null);
+      setPendingOptimize(null);
     } else if (generated) {
       setDraftMarkdown(generated.markdown);
       setBeforeOptimizeMarkdown(null);
+      setPendingOptimize(null);
     }
   }, [viewingRecord, generated]);
 
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', onKey);
-    const handleAiOptimize = async () => {
-    if (optimizing) return;
-    if (!draftMarkdown.trim()) {
-      onToast('当前报告内容为空，无法进行 AI 优化');
+    if (!open) {
+      setPendingOptimize(null);
       return;
     }
-    setOptimizing(true);
-    try {
-      const prev = draftMarkdown;
-      const res = await api.optimizeReport({
-        period,
-        title: activeTitle,
-        markdown: prev,
-      });
-      setBeforeOptimizeMarkdown(prev);
-      setDraftMarkdown(res.markdown);
-      onToast(`已完成 AI 提炼优化（${res.model}）`);
-    } catch (err) {
-      onToast(err instanceof Error ? err.message : 'AI 优化失败');
-    } finally {
-      setOptimizing(false);
-    }
-  };
-
-  return () => document.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (pendingOptimize) {
+          setPendingOptimize(null);
+        } else {
+          onClose();
+        }
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [open, onClose, pendingOptimize]);
 
   const handleCopy = async () => {
+    const textToCopy = pendingOptimize ? pendingOptimize.optimized : draftMarkdown;
     try {
-      await navigator.clipboard.writeText(draftMarkdown);
+      await navigator.clipboard.writeText(textToCopy);
     } catch {
       const ta = document.createElement('textarea');
-      ta.value = draftMarkdown;
+      ta.value = textToCopy;
       document.body.appendChild(ta);
       ta.select();
       document.execCommand('copy');
@@ -158,31 +224,47 @@ export const ReportDrawer: React.FC<ReportDrawerProps> = ({
     }
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
-    onToast('已复制 Markdown 到剪贴板');
+    onToast(pendingOptimize ? '已复制优化后 Markdown 到剪贴板' : '已复制 Markdown 到剪贴板');
   };
 
-  const handleAiOptimize = async () => {
+  const handleAiOptimize = async (sourceMarkdown?: string) => {
     if (optimizing) return;
-    if (!draftMarkdown.trim()) {
+    const baseMarkdown = sourceMarkdown ?? draftMarkdown;
+    if (!baseMarkdown.trim()) {
       onToast('当前报告内容为空，无法进行 AI 优化');
       return;
     }
     setOptimizing(true);
     try {
-      const prev = draftMarkdown;
       const res = await api.optimizeReport({
         period,
         title: activeTitle,
-        markdown: prev,
+        markdown: baseMarkdown,
       });
-      setBeforeOptimizeMarkdown(prev);
-      setDraftMarkdown(res.markdown);
-      onToast(`已完成 AI 提炼优化（${res.model}）`);
+      setPendingOptimize({
+        original: baseMarkdown,
+        optimized: res.markdown,
+        model: res.model,
+      });
+      onToast(`已生成 AI 优化结果（${res.model}），请对比后决定是否采纳`);
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'AI 优化失败');
     } finally {
       setOptimizing(false);
     }
+  };
+
+  const handleAcceptOptimize = () => {
+    if (!pendingOptimize) return;
+    setBeforeOptimizeMarkdown(pendingOptimize.original);
+    setDraftMarkdown(pendingOptimize.optimized);
+    setPendingOptimize(null);
+    onToast('已采纳 AI 优化结果');
+  };
+
+  const handleDiscardOptimize = () => {
+    setPendingOptimize(null);
+    onToast('已放弃本次 AI 优化，保留原稿');
   };
 
   return (
@@ -191,7 +273,10 @@ export const ReportDrawer: React.FC<ReportDrawerProps> = ({
         className={`hpw-drawer-backdrop ${open ? 'is-open' : ''}`}
         onClick={onClose}
       />
-      <section className={`hpw-drawer ${open ? 'is-open' : ''}`} aria-label="报告工作台">
+      <section
+        className={`hpw-drawer ${open ? 'is-open' : ''} ${pendingOptimize ? 'is-comparing' : ''}`}
+        aria-label="报告工作台"
+      >
         <div className="hpw-drawer-header">
           <div className="hpw-drawer-title">
             <span>📊</span>
@@ -256,69 +341,157 @@ export const ReportDrawer: React.FC<ReportDrawerProps> = ({
         </div>
 
         <div className="hpw-drawer-toolbar">
-          <div className="hpw-segmented">
-            <button
-              type="button"
-              className={`hpw-segmented-btn ${mode === 'preview' ? 'is-active' : ''}`}
-              onClick={() => setMode('preview')}
-            >
-              预览
-            </button>
-            <button
-              type="button"
-              className={`hpw-segmented-btn ${mode === 'edit' ? 'is-active' : ''}`}
-              onClick={() => setMode('edit')}
-            >
-              编辑 Markdown
-            </button>
-          </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {beforeOptimizeMarkdown !== null ? (
-              <button
-                type="button"
-                className="hpw-btn hpw-btn-sm hpw-btn-ghost"
-                disabled={optimizing}
-                data-tip="恢复 AI 优化前的原始报告内容"
-                onClick={() => {
-                  setDraftMarkdown(beforeOptimizeMarkdown);
-                  setBeforeOptimizeMarkdown(null);
-                  onToast('已还原优化前原稿');
-                }}
-              >
-                ↩️ 还原原稿
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className="hpw-btn hpw-btn-sm hpw-btn-accent-soft"
-              disabled={optimizing || !draftMarkdown.trim()}
-              data-tip="使用当前 DSH 模型合并零碎任务并提炼汇报正文"
-              onClick={() => void handleAiOptimize()}
-            >
-              {optimizing ? '✨ 优化中...' : '✨ AI 一键优化'}
-            </button>
-            <button
-              type="button"
-              className="hpw-btn hpw-btn-sm"
-              disabled={optimizing}
-              data-tip="按最新任务与历史归档重新汇总"
-              onClick={onReaggregate}
-            >
-              重新聚合
-            </button>
-            <button
-              type="button"
-              className="hpw-btn hpw-btn-sm"
-              data-tip="复制 Markdown 正文到剪贴板"
-              onClick={() => void handleCopy()}
-            >
-              {copied ? '✓ 已复制' : '复制'}
-            </button>
-          </div>
+          {pendingOptimize ? (
+            <>
+              <div className="hpw-segmented">
+                <button
+                  type="button"
+                  className={`hpw-segmented-btn ${compareView === 'split' ? 'is-active' : ''}`}
+                  onClick={() => setCompareView('split')}
+                >
+                  并排对比
+                </button>
+                <button
+                  type="button"
+                  className={`hpw-segmented-btn ${compareView === 'diff' ? 'is-active' : ''}`}
+                  onClick={() => setCompareView('diff')}
+                >
+                  逐行 Diff
+                </button>
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                <span className="hpw-diff-stats" data-tip={`模型：${pendingOptimize.model}`}>
+                  <span className="is-add">+{diffStats.added}</span>
+                  <span className="is-del">-{diffStats.removed}</span>
+                </span>
+                <button
+                  type="button"
+                  className="hpw-btn hpw-btn-sm hpw-btn-ghost"
+                  disabled={optimizing}
+                  onClick={handleDiscardOptimize}
+                >
+                  放弃
+                </button>
+                <button
+                  type="button"
+                  className="hpw-btn hpw-btn-sm"
+                  disabled={optimizing}
+                  data-tip="基于原稿重新生成一版 AI 优化结果"
+                  onClick={() => void handleAiOptimize(pendingOptimize.original)}
+                >
+                  {optimizing ? '✨ 优化中...' : '重新优化'}
+                </button>
+                <button
+                  type="button"
+                  className="hpw-btn hpw-btn-sm hpw-btn-primary"
+                  disabled={optimizing}
+                  onClick={handleAcceptOptimize}
+                >
+                  ✓ 采纳优化结果
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="hpw-segmented">
+                <button
+                  type="button"
+                  className={`hpw-segmented-btn ${mode === 'preview' ? 'is-active' : ''}`}
+                  onClick={() => setMode('preview')}
+                >
+                  预览
+                </button>
+                <button
+                  type="button"
+                  className={`hpw-segmented-btn ${mode === 'edit' ? 'is-active' : ''}`}
+                  onClick={() => setMode('edit')}
+                >
+                  编辑 Markdown
+                </button>
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {beforeOptimizeMarkdown !== null ? (
+                  <button
+                    type="button"
+                    className="hpw-btn hpw-btn-sm hpw-btn-ghost"
+                    disabled={optimizing}
+                    data-tip="恢复 AI 优化前的原始报告内容"
+                    onClick={() => {
+                      setDraftMarkdown(beforeOptimizeMarkdown);
+                      setBeforeOptimizeMarkdown(null);
+                      onToast('已还原优化前原稿');
+                    }}
+                  >
+                    ↩️ 还原原稿
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  className="hpw-btn hpw-btn-sm hpw-btn-accent-soft"
+                  disabled={optimizing || !draftMarkdown.trim()}
+                  data-tip="使用当前 DSH 模型合并零碎任务并提炼汇报正文"
+                  onClick={() => void handleAiOptimize()}
+                >
+                  {optimizing ? '✨ 优化中...' : '✨ AI 一键优化'}
+                </button>
+                <button
+                  type="button"
+                  className="hpw-btn hpw-btn-sm"
+                  disabled={optimizing}
+                  data-tip="按最新任务与历史归档重新汇总"
+                  onClick={onReaggregate}
+                >
+                  重新聚合
+                </button>
+                <button
+                  type="button"
+                  className="hpw-btn hpw-btn-sm"
+                  data-tip="复制 Markdown 正文到剪贴板"
+                  onClick={() => void handleCopy()}
+                >
+                  {copied ? '✓ 已复制' : '复制'}
+                </button>
+              </div>
+            </>
+          )}
         </div>
 
-        <div className="hpw-drawer-content">
-          {mode === 'edit' ? (
+        <div className={`hpw-drawer-content ${pendingOptimize ? 'is-comparing' : ''}`}>
+          {pendingOptimize ? (
+            compareView === 'split' ? (
+              <div className="hpw-compare-split">
+                <div className="hpw-compare-col">
+                  <div className="hpw-compare-col-head">
+                    <span>优化前原稿</span>
+                    <span className="hpw-compare-badge">原始</span>
+                  </div>
+                  <div className="hpw-compare-col-body">
+                    {renderMarkdownBlocks(pendingOptimize.original)}
+                  </div>
+                </div>
+                <div className="hpw-compare-col is-optimized">
+                  <div className="hpw-compare-col-head">
+                    <span>✨ AI 优化结果</span>
+                    <span className="hpw-compare-badge is-brand">{pendingOptimize.model}</span>
+                  </div>
+                  <div className="hpw-compare-col-body">
+                    {renderMarkdownBlocks(pendingOptimize.optimized)}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="hpw-diff-view">
+                {diffLines.map((line, idx) => (
+                  <div key={idx} className={`hpw-diff-line is-${line.type}`}>
+                    <span className="hpw-diff-sign">
+                      {line.type === 'add' ? '+' : line.type === 'remove' ? '-' : ' '}
+                    </span>
+                    <span className="hpw-diff-text">{line.text || '\u00A0'}</span>
+                  </div>
+                ))}
+              </div>
+            )
+          ) : mode === 'edit' ? (
             <textarea
               className="hpw-md-editor"
               value={draftMarkdown}
@@ -331,12 +504,14 @@ export const ReportDrawer: React.FC<ReportDrawerProps> = ({
 
         <div className="hpw-drawer-footer">
           <span style={{ fontSize: 11.5, color: 'var(--hpw-text-tertiary)' }}>
-            {existingSamePeriod
-              ? `当前周期（${activePeriodKey}）已有归档，保存将覆盖更新`
-              : '保存后将归档至报告库，供上级周期汇总使用'}
+            {pendingOptimize
+              ? '正在审阅 AI 优化对比：请点击上方「采纳优化结果」或「放弃」后再保存归档'
+              : existingSamePeriod
+                ? `当前周期（${activePeriodKey}）已有归档，保存将覆盖更新`
+                : '保存后将归档至报告库，供上级周期汇总使用'}
           </span>
           <div style={{ display: 'flex', gap: 8 }}>
-            {viewingRecord ? (
+            {viewingRecord && !pendingOptimize ? (
               <button
                 type="button"
                 className="hpw-btn hpw-btn-sm hpw-btn-ghost"
@@ -349,7 +524,7 @@ export const ReportDrawer: React.FC<ReportDrawerProps> = ({
             <button
               type="button"
               className="hpw-btn hpw-btn-sm hpw-btn-primary"
-              disabled={saving}
+              disabled={saving || Boolean(pendingOptimize)}
               onClick={async () => {
                 setSaving(true);
                 try {
