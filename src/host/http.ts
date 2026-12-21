@@ -38,9 +38,10 @@ const VALID_PERIODS: readonly ReportPeriod[] = [
 
 export interface WebServerService {
   register(route: {
-    method: string;
+    kind: 'exact' | 'prefix';
+    method?: string;
     path: string;
-    auth: 'required' | 'none' | 'optional';
+    auth: 'required' | 'anonymous' | 'deny';
     handler: (req: IncomingMessage, res: ServerResponse, params?: Record<string, string>) => unknown;
   }): (() => void) | void;
 }
@@ -116,11 +117,18 @@ export function registerWorkspaceRoutes(
     ) => Promise<void>,
   ) => {
     try {
+      const expectedMethod = method.toUpperCase();
       const dispose = webServer.register({
-        method,
+        kind: 'exact',
+        method: expectedMethod,
         path: `${ROUTE_PREFIX}${subPath}`,
         auth: 'required',
         handler: async (req, res, params) => {
+          if (req.method && req.method.toUpperCase() !== expectedMethod) {
+            res.setHeader('Allow', expectedMethod);
+            sendJson(res, 405, { error: `Method Not Allowed (expected ${expectedMethod})` });
+            return;
+          }
           try {
             await handler(req, res, params);
           } catch (err) {

@@ -184,6 +184,45 @@ test('HTTP routes support inspect-directory, project rename with task sync, and 
 
     hostMod.apply(fakeCtx, { dataFile });
 
+    // 验证所有 HTTP 路由均显式声明 kind: 'exact' 与 auth: 'required'
+    assert.ok(routes.length > 0);
+    for (const r of routes) {
+      assert.equal(r.kind, 'exact', `Route ${r.path} must declare kind: 'exact'`);
+      assert.equal(r.auth, 'required', `Route ${r.path} must declare auth: 'required'`);
+    }
+
+    // 验证 HTTP 方法不匹配时返回 405 Method Not Allowed
+    {
+      const stateRoute = routes.find((r) => r.path === '/hpyer-personal-workspace/api/state');
+      assert.ok(stateRoute);
+      let statusCode = 200;
+      let rawBody = '';
+      const headers = {};
+      await stateRoute.handler(
+        { method: 'POST', url: '/hpyer-personal-workspace/api/state' },
+        {
+          headersSent: false,
+          writableEnded: false,
+          setHeader(k, v) {
+            headers[k] = v;
+          },
+          end(chunk) {
+            rawBody = String(chunk ?? '');
+            this.writableEnded = true;
+          },
+          get statusCode() {
+            return statusCode;
+          },
+          set statusCode(code) {
+            statusCode = code;
+          },
+        },
+      );
+      assert.equal(statusCode, 405);
+      assert.equal(headers.Allow, 'GET');
+      assert.match(JSON.parse(rawBody).error, /Method Not Allowed/);
+    }
+
     const invokeRoute = async (method, routePath, body, params) => {
       const urlPath = routePath.split('?')[0];
       const match = routes.find((r) => {
@@ -363,6 +402,45 @@ test('HTTP routes support reading git commits, deduplicated batch import, and ed
     };
 
     hostMod.apply(fakeCtx, { dataFile });
+
+    // 验证所有 HTTP 路由均显式声明 kind: 'exact' 与 auth: 'required'
+    assert.ok(routes.length > 0);
+    for (const r of routes) {
+      assert.equal(r.kind, 'exact', `Route ${r.path} must declare kind: 'exact'`);
+      assert.equal(r.auth, 'required', `Route ${r.path} must declare auth: 'required'`);
+    }
+
+    // 验证 HTTP 方法不匹配时返回 405 Method Not Allowed
+    {
+      const stateRoute = routes.find((r) => r.path === '/hpyer-personal-workspace/api/state');
+      assert.ok(stateRoute);
+      let statusCode = 200;
+      let rawBody = '';
+      const headers = {};
+      await stateRoute.handler(
+        { method: 'POST', url: '/hpyer-personal-workspace/api/state' },
+        {
+          headersSent: false,
+          writableEnded: false,
+          setHeader(k, v) {
+            headers[k] = v;
+          },
+          end(chunk) {
+            rawBody = String(chunk ?? '');
+            this.writableEnded = true;
+          },
+          get statusCode() {
+            return statusCode;
+          },
+          set statusCode(code) {
+            statusCode = code;
+          },
+        },
+      );
+      assert.equal(statusCode, 405);
+      assert.equal(headers.Allow, 'GET');
+      assert.match(JSON.parse(rawBody).error, /Method Not Allowed/);
+    }
 
     const invokeRoute = async (method, routePath, body, params) => {
       const urlPath = routePath.split('?')[0];
