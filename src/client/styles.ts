@@ -400,6 +400,7 @@ const CSS_TEXT = `
 
 .hpw-hero-date { font-size: 12.5px; font-weight: 500; color: var(--hpw-text-secondary); }
 .hpw-hero-actions { display: flex; align-items: center; gap: 8px; }
+.hpw-hero-actions .hpw-btn-icon { width: 32px; height: 32px; }
 
 /* 卡片（不设置 backdrop-filter，避免为内部 position: fixed 浮层创建新包含块导致定位错位） */
 .hpw-card {
