@@ -1,6 +1,6 @@
 {
   "name": "@hpyer/dsh-personal-workspace",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Personal Workspace — 面向个人日常办公的 DSH 项目、任务与周期报告看板插件",
   "type": "module",
   "main": "./dist/host/index.js",
