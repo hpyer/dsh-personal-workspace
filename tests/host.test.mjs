@@ -598,3 +598,140 @@ test('Host apply integrates optional ctx.llm + ctx.agentDefaultModel for /api/re
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('/api/settings-save persists settings and customizes /api/report-optimize', async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'hpw-settings-test-'));
+  const dataFile = path.join(tmpDir, 'workspace.json');
+
+  try {
+    const hostMod = await import('../dist/host/index.js');
+    const routes = [];
+    let capturedLlmOptions = null;
+
+    const fakeCtx = {
+      tools: {
+        register() {
+          return () => {};
+        },
+      },
+      effect(fn) {
+        fn();
+      },
+      inject(deps, fn) {
+        if (deps.includes('llm')) {
+          fn({
+            llm: {
+              listProviders() {
+                return ['deepseek-official', 'local-vllm'];
+              },
+              listModels(provider) {
+                if (provider === 'deepseek-official') {
+                  return [{ id: 'deepseek-chat', name: 'DeepSeek Chat' }];
+                }
+                if (provider === 'local-vllm') {
+                  return [{ id: 'hosted_vllm/deepseek', name: 'Local DeepSeek' }];
+                }
+                return [];
+              },
+              async *stream(options) {
+                capturedLlmOptions = options;
+                yield { type: 'text-delta', index: 0, text: '# 工作日报\n\n## 核心产出\n- 完成设置系统开发\n' };
+              },
+            },
+          });
+        }
+        if (deps.includes('agentDefaultModel')) {
+          fn({
+            agentDefaultModel: {
+              currentSelection() {
+                return { provider: 'deepseek', model: 'deepseek-chat' };
+              },
+            },
+          });
+        }
+        if (deps.includes('webServer')) {
+          fn({
+            webServer: {
+              register(route) {
+                routes.push(route);
+                return () => {};
+              },
+            },
+          });
+        }
+      },
+    };
+
+    hostMod.apply(fakeCtx, { dataFile });
+
+    const invokeRoute = async (routePath, body) => {
+      const route = routes.find((r) => r.path === routePath);
+      assert.ok(route, `Route ${routePath} should exist`);
+      let statusCode = 200;
+      let rawBody = '';
+      await route.handler(
+        { url: routePath, body },
+        {
+          headersSent: false,
+          writableEnded: false,
+          setHeader() {},
+          end(chunk) {
+            rawBody = String(chunk ?? '');
+            this.writableEnded = true;
+          },
+          get statusCode() {
+            return statusCode;
+          },
+          set statusCode(code) {
+            statusCode = code;
+          },
+        },
+      );
+      return { statusCode, data: JSON.parse(rawBody) };
+    };
+
+    const saveRes = await invokeRoute('/hpyer-personal-workspace/api/settings-save', {
+      settings: {
+        sidebarTitle: '效率台',
+        userName: 'Hpyer',
+        aiModelMode: 'custom',
+        aiCustomProvider: 'custom-provider',
+        aiCustomModel: 'custom-model-v2',
+        aiOptimizeStyle: 'concise',
+        aiCustomPrompt: '每条控制在30字以内',
+        gitDefaultOnlyMine: false,
+      },
+    });
+    assert.equal(saveRes.statusCode, 200);
+    assert.equal(saveRes.data.settings.sidebarTitle, '效率台');
+    assert.equal(saveRes.data.settings.aiModelMode, 'custom');
+    assert.equal(saveRes.data.settings.gitDefaultOnlyMine, false);
+
+    const stateRes = await invokeRoute('/hpyer-personal-workspace/api/state');
+    assert.equal(stateRes.statusCode, 200);
+    assert.equal(stateRes.data.settings.userName, 'Hpyer');
+    assert.deepEqual(stateRes.data.defaultAiModel, {
+      provider: 'deepseek',
+      model: 'deepseek-chat',
+    });
+    assert.deepEqual(stateRes.data.availableAiModels, [
+      { provider: 'deepseek-official', model: 'deepseek-chat', label: 'DeepSeek Chat' },
+      { provider: 'local-vllm', model: 'hosted_vllm/deepseek', label: 'Local DeepSeek' },
+    ]);
+
+    const optRes = await invokeRoute('/hpyer-personal-workspace/api/report-optimize', {
+      period: 'day',
+      title: '工作日报',
+      markdown: '# 工作日报\n\n- [x] 完成设置界面\n',
+    });
+    assert.equal(optRes.statusCode, 200);
+    assert.equal(optRes.data.provider, 'custom-provider');
+    assert.equal(optRes.data.model, 'custom-model-v2');
+    assert.equal(capturedLlmOptions.provider, 'custom-provider');
+    assert.equal(capturedLlmOptions.model, 'custom-model-v2');
+    assert.match(capturedLlmOptions.system, /极致精简/);
+    assert.match(capturedLlmOptions.system, /每条控制在30字以内/);
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
