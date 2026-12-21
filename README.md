@@ -7,10 +7,10 @@
 ## 界面预览
 
 ### 深色模式
-![深色模式看板](./docs/images/preview-dark.png)
+![深色模式看板](https://raw.githubusercontent.com/hpyer/dsh-personal-workspace/main/docs/images/preview-dark.png)
 
 ### 浅色模式
-![浅色模式看板](./docs/images/preview-light.png)
+![浅色模式看板](https://raw.githubusercontent.com/hpyer/dsh-personal-workspace/main/docs/images/preview-light.png)
 
 ---
 
