@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-21
+
+### Added
+- **AI Report Optimization Diff Preview**: Added a review comparison view after running AI report optimization, supporting both side-by-side rendered preview and LCS line-by-line diff with `+N / -M` change counts, accept/discard/re-optimize actions, and automatic drawer widening.
+
+### Changed
+- **Task Header Cleanup**: Removed the redundant category management button from the task list header now that category management lives in System Settings.
+- **npm Provenance & Package Metadata**: Enabled npm provenance attestation (`--provenance` + `id-token: write`) in the GitHub Actions release workflow and added `license` (`MIT`), `repository`, `homepage`, and `bugs` fields to `package.json`.
+- **README Preview Screenshots**: Cropped the sidebar from the light/dark preview images and switched to absolute GitHub raw URLs so screenshots render reliably on npmjs.com.
+
 ## [1.1.0] - 2026-12-21
 
 ### Added
