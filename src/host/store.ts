@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import type { TaskCategory, WorkspaceData, WorkspaceStore } from './types.js';
+import type { TaskCategory, WorkspaceData, WorkspaceSettings, WorkspaceStore } from './types.js';
 
 const MAX_DAILY_BACKUPS = 30;
 
@@ -19,6 +19,7 @@ export function createEmptyWorkspaceData(): WorkspaceData {
     projects: [],
     tasks: [],
     reports: [],
+    settings: {},
   };
 }
 
@@ -52,6 +53,10 @@ function validateWorkspaceData(raw: unknown): WorkspaceData {
     ? (obj.categories as TaskCategory[])
     : DEFAULT_CATEGORIES.map((c) => ({ ...c }));
   const reports = Array.isArray(obj.reports) ? obj.reports : [];
+  const settings: WorkspaceSettings =
+    obj.settings && typeof obj.settings === 'object' && !Array.isArray(obj.settings)
+      ? (obj.settings as WorkspaceSettings)
+      : {};
 
   for (const p of obj.projects) {
     if (!p || typeof p !== 'object' || typeof (p as { id?: unknown }).id !== 'string' || typeof (p as { name?: unknown }).name !== 'string') {
@@ -70,6 +75,7 @@ function validateWorkspaceData(raw: unknown): WorkspaceData {
     projects: obj.projects as WorkspaceData['projects'],
     tasks: obj.tasks as WorkspaceData['tasks'],
     reports: reports as WorkspaceData['reports'],
+    settings,
   };
 }
 

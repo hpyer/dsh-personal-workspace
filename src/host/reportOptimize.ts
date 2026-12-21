@@ -1,12 +1,20 @@
-import type { ReportPeriod } from './types.js';
+import type { AiOptimizeStyle, ReportPeriod } from './types.js';
 
 export interface ModelSelection {
   provider: string;
   model: string;
 }
 
+export interface AvailableAiModel {
+  provider: string;
+  model: string;
+  label?: string;
+}
+
 export interface AgentDefaultModelService {
   currentSelection(): ModelSelection | undefined;
+  listModels?: () => unknown;
+  getModels?: () => unknown;
 }
 
 export interface LlmStreamChunk {
@@ -29,11 +37,139 @@ export interface LlmGenerateOptions {
 
 export interface LlmRuntimeService {
   stream(options: LlmGenerateOptions): AsyncIterable<LlmStreamChunk>;
+  listModels?: (provider?: string) => unknown;
+  getModels?: (provider?: string) => unknown;
+  listProviders?: () => unknown;
 }
 
 export interface AiRuntimeHolder {
   llm?: LlmRuntimeService;
   agentDefaultModel?: AgentDefaultModelService;
+}
+
+function normalizeModelList(raw: unknown, fallbackProvider?: string): AvailableAiModel[] {
+  if (!Array.isArray(raw)) return [];
+  const results: AvailableAiModel[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (typeof item === 'string') {
+      const model = item.trim();
+      if (!fallbackProvider || !model) continue;
+      const key = `${fallbackProvider}::${model}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      results.push({ provider: fallbackProvider, model });
+      continue;
+    }
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    const provider =
+      typeof obj.provider === 'string' && obj.provider.trim()
+        ? obj.provider.trim()
+        : typeof obj.providerId === 'string' && obj.providerId.trim()
+          ? obj.providerId.trim()
+          : (fallbackProvider ?? '');
+    const model =
+      typeof obj.id === 'string' && obj.id.trim()
+        ? obj.id.trim()
+        : typeof obj.model === 'string' && obj.model.trim()
+          ? obj.model.trim()
+          : typeof obj.name === 'string' && obj.name.trim()
+            ? obj.name.trim()
+            : '';
+    if (!provider || !model) continue;
+    const key = `${provider}::${model}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const label =
+      typeof obj.label === 'string' && obj.label.trim()
+        ? obj.label.trim()
+        : typeof obj.displayName === 'string' && obj.displayName.trim()
+          ? obj.displayName.trim()
+          : typeof obj.name === 'string' && obj.name.trim() && obj.name.trim() !== model
+            ? obj.name.trim()
+            : undefined;
+    results.push({ provider, model, label });
+  }
+  return results;
+}
+
+function extractProviderIds(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    let id = '';
+    if (typeof item === 'string') {
+      id = item.trim();
+    } else if (item && typeof item === 'object') {
+      const obj = item as Record<string, unknown>;
+      if (typeof obj.id === 'string') id = obj.id.trim();
+      else if (typeof obj.provider === 'string') id = obj.provider.trim();
+      else if (typeof obj.name === 'string') id = obj.name.trim();
+    }
+    if (id && !seen.has(id)) {
+      seen.add(id);
+      ids.push(id);
+    }
+  }
+  return ids;
+}
+
+export async function discoverAvailableModels(
+  holder: AiRuntimeHolder | undefined,
+): Promise<AvailableAiModel[]> {
+  if (!holder) return [];
+
+  const merged: AvailableAiModel[] = [];
+  const seen = new Set<string>();
+  const append = (items: AvailableAiModel[]) => {
+    for (const item of items) {
+      const key = `${item.provider}::${item.model}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      merged.push(item);
+    }
+  };
+
+  // 1. DSH 标准方式：先通过 ctx.llm.listProviders() 获取所有已注册 Provider，再逐一调用 ctx.llm.listModels(provider)
+  if (typeof holder.llm?.listProviders === 'function' && typeof holder.llm?.listModels === 'function') {
+    try {
+      const providersRaw = await holder.llm.listProviders();
+      const providerIds = extractProviderIds(providersRaw);
+      for (const providerId of providerIds) {
+        try {
+          const modelsRaw = await holder.llm.listModels(providerId);
+          append(normalizeModelList(modelsRaw, providerId));
+        } catch {
+          // 单个 provider 未实现 catalog 或暂不可用时跳过，不影响其他 provider
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  if (merged.length > 0) return merged;
+
+  // 2. 兼容无参 listModels() / getModels() 的运行时变体
+  const candidates: Array<(() => unknown) | undefined> = [
+    holder.llm?.listModels?.bind(holder.llm),
+    holder.llm?.getModels?.bind(holder.llm),
+    holder.agentDefaultModel?.listModels?.bind(holder.agentDefaultModel),
+    holder.agentDefaultModel?.getModels?.bind(holder.agentDefaultModel),
+  ];
+  for (const fn of candidates) {
+    if (typeof fn !== 'function') continue;
+    try {
+      const res = await fn();
+      append(normalizeModelList(res));
+      if (merged.length > 0) return merged;
+    } catch {
+      // ignore unsupported/failed probe
+    }
+  }
+  return merged;
 }
 
 const OPTIMIZE_TIMEOUT_MS = 60_000;
@@ -50,6 +186,13 @@ const PERIOD_STYLE_GUIDE: Record<ReportPeriod, string> = {
   year: '年报：面向年度述职与总结，高度概括全年重点项目成果、关键突破与能力沉淀，结构清晰、重点突出。',
 };
 
+const OPTIMIZE_STYLE_PROMPTS: Record<AiOptimizeStyle, string> = {
+  balanced: '表达均衡清晰：兼顾业务进展与关键技术/执行细节，条理分明。',
+  concise: '极致精简：每条成果控制在 1 句话内，只保留核心结论与关键产出。',
+  detailed: '详实完整：保留必要的背景、推进过程、关键数据与遗留/下一步说明。',
+  executive: '汇报导向：突出业务价值、里程碑达成与风险/阻塞点，适合向管理层汇报。',
+};
+
 function stripOuterMarkdownFence(text: string): string {
   const trimmed = text.trim();
   const match = trimmed.match(/^```(?:markdown|md)?\s*\n([\s\S]*?)\n```$/i);
@@ -62,17 +205,26 @@ export async function optimizeReportWithLlm(
     period: ReportPeriod;
     title: string;
     markdown: string;
+    overrideModel?: { provider?: string; model?: string };
+    style?: AiOptimizeStyle;
+    customPrompt?: string;
   },
 ): Promise<{ markdown: string; provider: string; model: string }> {
   const llm = holder?.llm;
   const modelService = holder?.agentDefaultModel;
-  if (!llm || typeof llm.stream !== 'function' || !modelService) {
+  if (!llm || typeof llm.stream !== 'function') {
     throw new Error('当前 DSH 环境未提供模型推理服务（ctx.llm），暂不支持 AI 一键优化');
   }
 
-  const selection = modelService.currentSelection();
+  const customProvider = input.overrideModel?.provider?.trim();
+  const customModel = input.overrideModel?.model?.trim();
+  const selection =
+    customProvider && customModel
+      ? { provider: customProvider, model: customModel }
+      : modelService?.currentSelection();
+
   if (!selection?.provider || !selection?.model) {
-    throw new Error('当前未选择默认模型，请先在 DSH 中配置并选择默认模型');
+    throw new Error('当前未选择默认模型，请先在 DSH 中配置默认模型或在工作台设置中指定模型');
   }
 
   const rawMarkdown = input.markdown.trim();
@@ -80,7 +232,11 @@ export async function optimizeReportWithLlm(
     throw new Error('当前报告内容为空，无法进行 AI 优化');
   }
 
-  const systemPrompt = [
+  const styleGuide =
+    (input.style && OPTIMIZE_STYLE_PROMPTS[input.style]) || OPTIMIZE_STYLE_PROMPTS.balanced;
+  const customInstruction = input.customPrompt?.trim();
+
+  const systemLines = [
     '你是一个专业的个人工作报告提炼助手。你的任务是将用户基于原始任务与阶段记录生成的 Markdown 工作报告，整理润色为适合向上级汇报或自我复盘的高质量工作报告。',
     '',
     '请严格遵守以下规则：',
@@ -89,7 +245,12 @@ export async function optimizeReportWithLlm(
     '3. 保留结构标识：保留原文的一级标题（# ...）和统计范围引用行（> ...，如有），正文使用简洁的二级/三级标题（## / ###）与无序列表（- ）。',
     '4. 禁止输出多余解释：直接输出优化后的完整 Markdown 正文，不要在前后添加寒暄或代码块围栏（```）。',
     `5. 周期文风要求：${PERIOD_STYLE_GUIDE[input.period] ?? PERIOD_STYLE_GUIDE.day}`,
-  ].join('\n');
+    `6. 润色风格偏好：${styleGuide}`,
+  ];
+  if (customInstruction) {
+    systemLines.push(`7. 用户附加要求：${customInstruction}`);
+  }
+  const systemPrompt = systemLines.join('\n');
 
   const userPrompt = [
     `报告标题：${input.title}`,

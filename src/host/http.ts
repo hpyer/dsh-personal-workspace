@@ -4,14 +4,20 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { inspectLocalDirectory } from './directory.js';
 import { readRecentGitCommits } from './git.js';
 import { generateReport } from './report.js';
-import { optimizeReportWithLlm, type AiRuntimeHolder } from './reportOptimize.js';
+import {
+  discoverAvailableModels,
+  optimizeReportWithLlm,
+  type AiRuntimeHolder,
+} from './reportOptimize.js';
 import type {
+  AiOptimizeStyle,
   Project,
   ProjectStatus,
   ReportPeriod,
   ReportRecord,
   Task,
   TaskCategory,
+  WorkspaceSettings,
   WorkspaceStore,
 } from './types.js';
 
@@ -135,12 +141,63 @@ export function registerWorkspaceRoutes(
   // 1. 获取全量工作台状态
   mount('GET', '/api/state', async (_req, res) => {
     const data = await store.read();
+    const defaultAiModel = aiRuntime?.agentDefaultModel?.currentSelection() ?? null;
+    const availableAiModels = await discoverAvailableModels(aiRuntime);
     sendJson(res, 200, {
       categories: [...data.categories].sort((a, b) => a.order - b.order),
       projects: data.projects.filter((p) => !p.archivedAt).sort((a, b) => a.order - b.order),
       tasks: data.tasks.filter((t) => !t.deletedAt),
       reports: data.reports.filter((r) => !r.archivedAt),
+      settings: data.settings ?? {},
+      defaultAiModel,
+      availableAiModels,
     });
+  });
+
+  // 1.1 保存个性化系统设置
+  mount('POST', '/api/settings-save', async (req, res) => {
+    const body = await readJsonBody<{ settings?: WorkspaceSettings }>(req);
+    const raw = body.settings && typeof body.settings === 'object' ? body.settings : {};
+    const validStyles: readonly AiOptimizeStyle[] = ['balanced', 'concise', 'detailed', 'executive'];
+
+    const sanitized: WorkspaceSettings = {
+      sidebarTitle: typeof raw.sidebarTitle === 'string' ? raw.sidebarTitle.trim().slice(0, 40) : undefined,
+      userName: typeof raw.userName === 'string' ? raw.userName.trim().slice(0, 40) : undefined,
+      defaultShowDoneProjects:
+        typeof raw.defaultShowDoneProjects === 'boolean' ? raw.defaultShowDoneProjects : undefined,
+      defaultShowTodayDone:
+        typeof raw.defaultShowTodayDone === 'boolean' ? raw.defaultShowTodayDone : undefined,
+      defaultShowEarlierDone:
+        typeof raw.defaultShowEarlierDone === 'boolean' ? raw.defaultShowEarlierDone : undefined,
+      defaultTaskCategory:
+        typeof raw.defaultTaskCategory === 'string' ? raw.defaultTaskCategory.trim().slice(0, 40) : undefined,
+      showTaskDuration: typeof raw.showTaskDuration === 'boolean' ? raw.showTaskDuration : undefined,
+      aiModelMode: raw.aiModelMode === 'custom' ? 'custom' : 'system',
+      aiCustomProvider:
+        typeof raw.aiCustomProvider === 'string' ? raw.aiCustomProvider.trim().slice(0, 80) : undefined,
+      aiCustomModel:
+        typeof raw.aiCustomModel === 'string' ? raw.aiCustomModel.trim().slice(0, 120) : undefined,
+      aiOptimizeStyle:
+        raw.aiOptimizeStyle && validStyles.includes(raw.aiOptimizeStyle)
+          ? raw.aiOptimizeStyle
+          : 'balanced',
+      aiCustomPrompt:
+        typeof raw.aiCustomPrompt === 'string' ? raw.aiCustomPrompt.trim().slice(0, 500) : undefined,
+      defaultReportPeriod:
+        raw.defaultReportPeriod && VALID_PERIODS.includes(raw.defaultReportPeriod)
+          ? raw.defaultReportPeriod
+          : 'day',
+      gitDefaultOnlyMine:
+        typeof raw.gitDefaultOnlyMine === 'boolean' ? raw.gitDefaultOnlyMine : undefined,
+      gitDefaultCleanPrefix:
+        typeof raw.gitDefaultCleanPrefix === 'boolean' ? raw.gitDefaultCleanPrefix : undefined,
+    };
+
+    const { result } = await store.mutate((data) => {
+      data.settings = sanitized;
+      return sanitized;
+    });
+    sendJson(res, 200, { settings: result });
   });
 
   // 2. 创建项目
@@ -532,17 +589,32 @@ export function registerWorkspaceRoutes(
     const title = String(body.title ?? '').trim() || '工作报告';
     const markdown = String(body.markdown ?? '');
 
-    if (!aiRuntime?.llm || !aiRuntime?.agentDefaultModel) {
+    if (!aiRuntime?.llm) {
       throw new HttpError(
         503,
         '当前 DSH 环境未提供模型推理服务（ctx.llm），暂不支持 AI 一键优化',
       );
     }
 
+    const data = await store.read();
+    const settings = data.settings ?? {};
+    const useCustom =
+      settings.aiModelMode === 'custom' &&
+      Boolean(settings.aiCustomProvider?.trim()) &&
+      Boolean(settings.aiCustomModel?.trim());
+
     const result = await optimizeReportWithLlm(aiRuntime, {
       period,
       title,
       markdown,
+      overrideModel: useCustom
+        ? {
+            provider: settings.aiCustomProvider,
+            model: settings.aiCustomModel,
+          }
+        : undefined,
+      style: settings.aiOptimizeStyle,
+      customPrompt: settings.aiCustomPrompt,
     });
     sendJson(res, 200, result);
   });
