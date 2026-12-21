@@ -228,135 +228,146 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="hpw-modal-body hpw-settings-body">
           {activeTab === 'appearance' ? (
             <div className="hpw-settings-section">
-              <div className="hpw-field">
-                <label>侧边栏名称</label>
-                <input
-                  className="hpw-input"
-                  value={draft.sidebarTitle ?? ''}
-                  onChange={(e) =>
-                    setDraft((prev) => ({ ...prev, sidebarTitle: e.target.value }))
-                  }
-                  placeholder="默认：我的工作台"
-                  maxLength={40}
-                />
-                <span className="hpw-settings-hint">修改后如未生效请刷新页面</span>
+              <div className="hpw-settings-two-col">
+                <div className="hpw-field">
+                  <label>侧边栏名称</label>
+                  <input
+                    className="hpw-input"
+                    value={draft.sidebarTitle ?? ''}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, sidebarTitle: e.target.value }))
+                    }
+                    placeholder="默认：我的工作台"
+                    maxLength={40}
+                  />
+                  <span className="hpw-settings-hint">修改后如未生效请刷新页面</span>
+                </div>
+
+                <div className="hpw-field">
+                  <label>问候称呼</label>
+                  <input
+                    className="hpw-input"
+                    value={draft.userName ?? ''}
+                    onChange={(e) =>
+                      setDraft((prev) => ({ ...prev, userName: e.target.value }))
+                    }
+                    placeholder="如：Hpyer"
+                    maxLength={40}
+                  />
+                </div>
               </div>
 
-              <div className="hpw-field">
-                <label>问候称呼</label>
-                <input
-                  className="hpw-input"
-                  value={draft.userName ?? ''}
-                  onChange={(e) =>
-                    setDraft((prev) => ({ ...prev, userName: e.target.value }))
-                  }
-                  placeholder="如：Hpyer"
-                  maxLength={40}
-                />
-              </div>
-
-              <div className="hpw-field">
-                <label>主题模式</label>
-                <HpwSelect
-                  value={themeMode}
-                  options={[
-                    { value: 'system', icon: '💻', label: '跟随系统' },
-                    { value: 'light', icon: '☀️', label: '浅色' },
-                    { value: 'dark', icon: '🌙', label: '深色' },
-                  ]}
-                  onChange={(val) => onChangeThemeMode(val as ThemeMode)}
-                />
+              <div className="hpw-settings-two-col">
+                <div className="hpw-field">
+                  <label>主题模式</label>
+                  <HpwSelect
+                    value={themeMode}
+                    options={[
+                      { value: 'system', icon: '💻', label: '跟随系统' },
+                      { value: 'light', icon: '☀️', label: '浅色' },
+                      { value: 'dark', icon: '🌙', label: '深色' },
+                    ]}
+                    onChange={(val) => onChangeThemeMode(val as ThemeMode)}
+                  />
+                </div>
               </div>
 
               <div className="hpw-settings-divider" />
 
               <div className="hpw-settings-group-title">默认展开</div>
-              <label className="hpw-settings-toggle-row">
-                <span className="hpw-settings-toggle-title">已完成项目</span>
-                <input
-                  type="checkbox"
-                  checked={Boolean(draft.defaultShowDoneProjects)}
-                  onChange={(e) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      defaultShowDoneProjects: e.target.checked,
-                    }))
-                  }
-                />
-              </label>
+              <div className="hpw-settings-three-col">
+                <label className="hpw-settings-toggle-row">
+                  <span className="hpw-settings-toggle-title">已完成项目</span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(draft.defaultShowDoneProjects)}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        defaultShowDoneProjects: e.target.checked,
+                      }))
+                    }
+                  />
+                </label>
 
-              <label className="hpw-settings-toggle-row">
-                <span className="hpw-settings-toggle-title">今日已完成</span>
-                <input
-                  type="checkbox"
-                  checked={draft.defaultShowTodayDone !== false}
-                  onChange={(e) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      defaultShowTodayDone: e.target.checked,
-                    }))
-                  }
-                />
-              </label>
+                <label className="hpw-settings-toggle-row">
+                  <span className="hpw-settings-toggle-title">今日已完成</span>
+                  <input
+                    type="checkbox"
+                    checked={draft.defaultShowTodayDone !== false}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        defaultShowTodayDone: e.target.checked,
+                      }))
+                    }
+                  />
+                </label>
 
-              <label className="hpw-settings-toggle-row">
-                <span className="hpw-settings-toggle-title">更早已完成</span>
-                <input
-                  type="checkbox"
-                  checked={Boolean(draft.defaultShowEarlierDone)}
-                  onChange={(e) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      defaultShowEarlierDone: e.target.checked,
-                    }))
-                  }
-                />
-              </label>
+                <label className="hpw-settings-toggle-row">
+                  <span className="hpw-settings-toggle-title">更早已完成</span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(draft.defaultShowEarlierDone)}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        defaultShowEarlierDone: e.target.checked,
+                      }))
+                    }
+                  />
+                </label>
+              </div>
             </div>
           ) : null}
 
           {activeTab === 'categories' ? (
             <div className="hpw-settings-section">
-              <div className="hpw-field">
-                <label>默认任务分类</label>
-                <HpwSelect
-                  value={draft.defaultTaskCategory ?? ''}
-                  options={[
-                    {
-                      value: '',
-                      label: '无分类',
-                      dotColor: 'var(--hpw-text-tertiary)',
-                    },
-                    {
-                      value: '__last__',
-                      label: '记住上次选择',
-                      icon: '🕘',
-                    },
-                    ...catList.map((c) => ({
-                      value: c.name,
-                      label: c.name,
-                      dotColor: c.color,
-                    })),
-                  ]}
-                  onChange={(val) =>
-                    setDraft((prev) => ({ ...prev, defaultTaskCategory: val }))
-                  }
-                />
-              </div>
+              <div className="hpw-settings-two-col">
+                <div className="hpw-field">
+                  <label>默认任务分类</label>
+                  <HpwSelect
+                    value={draft.defaultTaskCategory ?? ''}
+                    options={[
+                      {
+                        value: '',
+                        label: '无分类',
+                        dotColor: 'var(--hpw-text-tertiary)',
+                      },
+                      {
+                        value: '__last__',
+                        label: '记住上次选择',
+                        icon: '🕘',
+                      },
+                      ...catList.map((c) => ({
+                        value: c.name,
+                        label: c.name,
+                        dotColor: c.color,
+                      })),
+                    ]}
+                    onChange={(val) =>
+                      setDraft((prev) => ({ ...prev, defaultTaskCategory: val }))
+                    }
+                  />
+                </div>
 
-              <label className="hpw-settings-toggle-row">
-                <span className="hpw-settings-toggle-title">显示任务耗时</span>
-                <input
-                  type="checkbox"
-                  checked={draft.showTaskDuration !== false}
-                  onChange={(e) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      showTaskDuration: e.target.checked,
-                    }))
-                  }
-                />
-              </label>
+                <div className="hpw-field">
+                  <label>耗时展示</label>
+                  <label className="hpw-settings-toggle-row hpw-settings-toggle-compact">
+                    <span className="hpw-settings-toggle-title">显示任务耗时</span>
+                    <input
+                      type="checkbox"
+                      checked={draft.showTaskDuration !== false}
+                      onChange={(e) =>
+                        setDraft((prev) => ({
+                          ...prev,
+                          showTaskDuration: e.target.checked,
+                        }))
+                      }
+                    />
+                  </label>
+                </div>
+              </div>
 
               <div className="hpw-settings-divider" />
               <div
@@ -479,18 +490,37 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 />
               </div>
 
-              <div className="hpw-field">
-                <label>润色风格</label>
-                <HpwSelect
-                  value={draft.aiOptimizeStyle ?? 'balanced'}
-                  options={STYLE_OPTIONS}
-                  onChange={(val) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      aiOptimizeStyle: val as AiOptimizeStyle,
-                    }))
-                  }
-                />
+              <div className="hpw-settings-two-col">
+                <div className="hpw-field">
+                  <label>润色风格</label>
+                  <HpwSelect
+                    value={draft.aiOptimizeStyle ?? 'balanced'}
+                    options={STYLE_OPTIONS}
+                    onChange={(val) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        aiOptimizeStyle: val as AiOptimizeStyle,
+                      }))
+                    }
+                  />
+                </div>
+
+                <div className="hpw-field">
+                  <label>默认报告周期</label>
+                  <HpwSelect
+                    value={draft.defaultReportPeriod ?? 'day'}
+                    options={ALL_PERIODS.map((p) => ({
+                      value: p,
+                      label: PERIOD_LABELS[p],
+                    }))}
+                    onChange={(val) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        defaultReportPeriod: val as ReportPeriod,
+                      }))
+                    }
+                  />
+                </div>
               </div>
 
               <div className="hpw-field">
@@ -505,61 +535,46 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   maxLength={500}
                 />
               </div>
-
-              <div className="hpw-field">
-                <label>默认报告周期</label>
-                <HpwSelect
-                  value={draft.defaultReportPeriod ?? 'day'}
-                  options={ALL_PERIODS.map((p) => ({
-                    value: p,
-                    label: PERIOD_LABELS[p],
-                  }))}
-                  onChange={(val) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      defaultReportPeriod: val as ReportPeriod,
-                    }))
-                  }
-                />
-              </div>
             </div>
           ) : null}
 
           {activeTab === 'git' ? (
             <div className="hpw-settings-section">
-              <label className="hpw-settings-toggle-row">
-                <div>
-                  <div className="hpw-settings-toggle-title">默认仅看我的提交</div>
-                  <div className="hpw-settings-hint">按本地 Git 作者过滤</div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={draft.gitDefaultOnlyMine !== false}
-                  onChange={(e) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      gitDefaultOnlyMine: e.target.checked,
-                    }))
-                  }
-                />
-              </label>
+              <div className="hpw-settings-two-col">
+                <label className="hpw-settings-toggle-row">
+                  <div>
+                    <div className="hpw-settings-toggle-title">默认仅看我的提交</div>
+                    <div className="hpw-settings-hint">按本地 Git 作者过滤</div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={draft.gitDefaultOnlyMine !== false}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        gitDefaultOnlyMine: e.target.checked,
+                      }))
+                    }
+                  />
+                </label>
 
-              <label className="hpw-settings-toggle-row">
-                <div>
-                  <div className="hpw-settings-toggle-title">自动清洗前缀并匹配分类</div>
-                  <div className="hpw-settings-hint">去除 feat:/fix: 等规范前缀</div>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={draft.gitDefaultCleanPrefix !== false}
-                  onChange={(e) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      gitDefaultCleanPrefix: e.target.checked,
-                    }))
-                  }
-                />
-              </label>
+                <label className="hpw-settings-toggle-row">
+                  <div>
+                    <div className="hpw-settings-toggle-title">自动清洗前缀并匹配分类</div>
+                    <div className="hpw-settings-hint">去除 feat:/fix: 等规范前缀</div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={draft.gitDefaultCleanPrefix !== false}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        gitDefaultCleanPrefix: e.target.checked,
+                      }))
+                    }
+                  />
+                </label>
+              </div>
             </div>
           ) : null}
         </div>

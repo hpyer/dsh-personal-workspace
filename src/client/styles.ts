@@ -1252,7 +1252,8 @@ const CSS_TEXT = `
   border-bottom-color: var(--hpw-brand-primary);
 }
 .hpw-settings-body {
-  max-height: 62vh;
+  height: min(380px, 60vh);
+  max-height: 60vh;
   overflow-y: auto;
 }
 .hpw-settings-section {
@@ -1330,7 +1331,23 @@ const CSS_TEXT = `
 .hpw-settings-two-col {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  align-items: start;
+}
+.hpw-settings-three-col {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
+}
+.hpw-settings-toggle-compact {
+  height: 34px;
+  padding: 0 11px;
+}
+@media (max-width: 560px) {
+  .hpw-settings-two-col,
+  .hpw-settings-three-col {
+    grid-template-columns: 1fr;
+  }
 }
 `;
 
