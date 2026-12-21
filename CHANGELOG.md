@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-21
+
+### Added
+- **System Settings & Personalization**: Added a tabbed System Settings modal with persistent workspace preferences (custom sidebar title, greeting user name, default expansion toggles, default report period, default task category, and Git import defaults).
+- **Theme Color Presets**: Added 6 light/dark theme color presets (`indigo`, `ocean`, `emerald`, `amber`, `rose`, `violet`) with instant live preview.
+- **AI Model Discovery & Report Preferences**: Added `GET /hpyer-personal-workspace/api/ai-models` with provider-grouped model discovery, custom model selection, report optimization styles (`balanced`, `concise`, `detailed`, `executive`), and custom prompt instructions.
+- **Random Category Colors**: Automatically assigns a random unused palette color (or balanced HSL fallback) when creating new task categories while keeping manual color selection.
+
+### Changed
+- **Performance Optimization**: Decoupled remote AI model discovery from `GET /api/state`, added parallel provider querying with timeout & 60s TTL cache, and introduced client-side SWR state snapshots for instant panel re-entry.
+- **DSH Version Compatibility**: Widened `engines.dsh` lower bound to `>=0.1.7-0 <1.0.0` to support all DSH versions with plugin manager and sidebar panel list support.
+- **Header UI Refinements**: Replaced hero sync and settings controls with unified `32×32` SVG icon buttons matching the primary action height, and streamlined the settings modal layout.
+
+### Fixed
+- **Host HTTP Route Registration**: Explicitly declared `kind: 'exact'` on all `webServer.register` routes and enforced HTTP method checks (`405 Method Not Allowed` with `Allow` header).
+- **Modal Popover Positioning**: Fixed `HpwSelect` and `ColorPickerPopover` fixed-position alignment inside modals with `backdrop-filter`/`transform` containing blocks, and added grouped option support in `HpwSelect`.
+
 ## [1.0.0] - 2026-12-21
 
 ### Added
