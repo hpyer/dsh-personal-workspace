@@ -94,9 +94,39 @@ export interface GeneratedReport {
   allCoveredTaskIds: string[];
 }
 
+export type AiModelMode = 'system' | 'custom';
+export type AiOptimizeStyle = 'balanced' | 'concise' | 'detailed' | 'executive';
+
+export interface WorkspaceSettings {
+  sidebarTitle?: string;
+  userName?: string;
+  defaultShowDoneProjects?: boolean;
+  defaultShowTodayDone?: boolean;
+  defaultShowEarlierDone?: boolean;
+  defaultTaskCategory?: string;
+  showTaskDuration?: boolean;
+  aiModelMode?: AiModelMode;
+  aiCustomProvider?: string;
+  aiCustomModel?: string;
+  aiOptimizeStyle?: AiOptimizeStyle;
+  aiCustomPrompt?: string;
+  defaultReportPeriod?: ReportPeriod;
+  gitDefaultOnlyMine?: boolean;
+  gitDefaultCleanPrefix?: boolean;
+}
+
+export interface DefaultAiModelInfo {
+  provider: string;
+  model: string;
+  label?: string;
+}
+
 export interface WorkspaceState {
   categories: TaskCategory[];
   projects: Project[];
   tasks: Task[];
   reports: ReportRecord[];
+  settings?: WorkspaceSettings;
+  defaultAiModel?: DefaultAiModelInfo | null;
+  availableAiModels?: DefaultAiModelInfo[];
 }

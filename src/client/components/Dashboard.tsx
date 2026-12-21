@@ -10,6 +10,7 @@ import type {
   ReportRecord,
   Task,
   ThemeMode,
+  WorkspaceSettings,
   WorkspaceState,
 } from '../types';
 import {
@@ -31,14 +32,37 @@ import {
 import { GitCommitImportModal } from './GitCommitImportModal';
 import { HpwSelect } from './HpwSelect';
 import {
-  CategoryModal,
   DeleteProjectModal,
   NewProjectModal,
   RenameProjectConfirmModal,
 } from './Modals';
 import { ReportDrawer } from './ReportDrawer';
+import { SettingsModal, type SettingsTab } from './SettingsModal';
 
 const THEME_STORAGE_KEY = 'hpw-theme-mode';
+const SIDEBAR_TITLE_STORAGE_KEY = 'hpw-sidebar-title';
+const LAST_CATEGORY_STORAGE_KEY = 'hpw-last-category';
+
+function syncSidebarTitleStorage(title?: string): void {
+  try {
+    const trimmed = (title ?? '').trim();
+    if (trimmed) {
+      localStorage.setItem(SIDEBAR_TITLE_STORAGE_KEY, trimmed);
+    } else {
+      localStorage.removeItem(SIDEBAR_TITLE_STORAGE_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function readStoredLastCategory(): string {
+  try {
+    return localStorage.getItem(LAST_CATEGORY_STORAGE_KEY) ?? '';
+  } catch {
+    return '';
+  }
+}
 
 function readStoredThemeMode(): ThemeMode {
   try {
@@ -90,7 +114,9 @@ export const Dashboard: React.FC = () => {
     repoPath?: string;
     dropNotice?: string;
   } | null>(null);
-  const [showCatModal, setShowCatModal] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsInitialTab, setSettingsInitialTab] = useState<SettingsTab>('appearance');
+  const settingsAppliedRef = useRef(false);
   const [renamingProjId, setRenamingProjId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
   const renameInputRef = useRef<HTMLInputElement | null>(null);
@@ -163,6 +189,28 @@ export const Dashboard: React.FC = () => {
       if (!silent) setLoading(true);
       const next = await api.getState();
       setData(next);
+      syncSidebarTitleStorage(next.settings?.sidebarTitle);
+      if (!settingsAppliedRef.current) {
+        settingsAppliedRef.current = true;
+        const s = next.settings ?? {};
+        if (typeof s.defaultShowDoneProjects === 'boolean') {
+          setShowDoneProjects(s.defaultShowDoneProjects);
+        }
+        if (typeof s.defaultShowTodayDone === 'boolean') {
+          setShowTodayDone(s.defaultShowTodayDone);
+        }
+        if (typeof s.defaultShowEarlierDone === 'boolean') {
+          setShowEarlierDone(s.defaultShowEarlierDone);
+        }
+        if (s.defaultReportPeriod) {
+          setDrawerPeriod(s.defaultReportPeriod);
+        }
+        if (s.defaultTaskCategory === '__last__') {
+          setQuickCategory(readStoredLastCategory());
+        } else if (typeof s.defaultTaskCategory === 'string') {
+          setQuickCategory(s.defaultTaskCategory);
+        }
+      }
       setErrorBanner(null);
     } catch (err) {
       setErrorBanner(err instanceof Error ? err.message : '加载工作台数据失败');
@@ -779,6 +827,13 @@ export const Dashboard: React.FC = () => {
         category: quickCategory || undefined,
       });
       setQuickTitle('');
+      if (data.settings?.defaultTaskCategory === '__last__') {
+        try {
+          localStorage.setItem(LAST_CATEGORY_STORAGE_KEY, quickCategory);
+        } catch {
+          // ignore
+        }
+      }
       setData((prev) => ({ ...prev, tasks: [task, ...prev.tasks] }));
       setAnimNewTaskId(task.id);
       window.setTimeout(() => setAnimNewTaskId(null), 460);
@@ -940,7 +995,8 @@ export const Dashboard: React.FC = () => {
       selectedProjectId !== 'ALL' &&
       Boolean(t.projectName && proj && t.projectName !== proj.name);
     const isGitImported = Boolean(t.sourceCommitHash || (t.completedAt && t.createdAt === t.completedAt));
-    const durationMs = getTaskDurationMs(t);
+    const durationMs =
+      data.settings?.showTaskDuration === false ? null : getTaskDurationMs(t);
     const timeStr =
       t.done && t.completedAt
         ? isGitImported
@@ -1173,58 +1229,45 @@ export const Dashboard: React.FC = () => {
         {/* 英雄顶栏 */}
         <header className="hpw-hero">
           <h1 className="hpw-hero-title">
-            <span>{getGreeting(now)}</span>
+            <span>{getGreeting(now, data.settings?.userName)}</span>
             <span className="hpw-hero-date">
               {now.getFullYear()}年{now.getMonth() + 1}月{now.getDate()}日{' '}
               {weekdays[now.getDay()]}
             </span>
           </h1>
           <div className="hpw-hero-actions">
-            <HpwSelect
-              value={themeMode}
-              align="right"
-              tip="切换主题模式（已自动记住你的偏好）"
-              options={[
-                { value: 'system', icon: '💻', label: '跟随系统' },
-                { value: 'light', icon: '☀️', label: '浅色模式' },
-                { value: 'dark', icon: '🌙', label: '深色模式' },
-              ]}
-              onChange={(val) => {
-                const mode = val as ThemeMode;
-                setThemeMode(mode);
-                try {
-                  localStorage.setItem(THEME_STORAGE_KEY, mode);
-                } catch {
-                  // ignore
-                }
-              }}
-            />
             <button
               type="button"
-              className="hpw-btn"
+              className="hpw-btn hpw-btn-icon"
               data-tip="同步最新数据"
+              aria-label="刷新数据"
               onClick={() => {
                 void loadState(true);
                 showToast('已同步最新数据');
               }}
             >
-              ↻ 刷新
+              ↻
             </button>
             <button
               type="button"
               className="hpw-btn"
-              data-tip="基于本周已归档日报自动聚合"
-              onClick={() => void openGenerateDrawer('week')}
+              data-tip="打开系统设置"
+              onClick={() => {
+                setSettingsInitialTab('appearance');
+                setSettingsOpen(true);
+              }}
             >
-              📊 聚合周报
+              ⚙️ 设置
             </button>
             <button
               type="button"
               className="hpw-btn hpw-btn-primary"
-              data-tip="汇总今日 00:00 至当前时刻已完成任务"
-              onClick={() => void openGenerateDrawer('day')}
+              data-tip={`生成当前周期${PERIOD_LABELS[data.settings?.defaultReportPeriod ?? 'day']}（可在抽屉内切换其他周期）`}
+              onClick={() =>
+                void openGenerateDrawer(data.settings?.defaultReportPeriod ?? 'day')
+              }
             >
-              ✨ 生成今日日报
+              ✨ 生成{PERIOD_LABELS[data.settings?.defaultReportPeriod ?? 'day']}
             </button>
           </div>
         </header>
@@ -1801,7 +1844,10 @@ export const Dashboard: React.FC = () => {
                   className="hpw-btn hpw-btn-sm"
                   style={{ flexShrink: 0 }}
                   data-tip="自定义增删改任务分类与配色"
-                  onClick={() => setShowCatModal(true)}
+                  onClick={() => {
+                    setSettingsInitialTab('categories');
+                    setSettingsOpen(true);
+                  }}
                 >
                   🏷️ 分类管理
                 </button>
@@ -2142,6 +2188,8 @@ export const Dashboard: React.FC = () => {
           }
           initialCommits={gitImportTarget.initialCommits}
           initialAuthor={gitImportTarget.initialAuthor}
+          defaultOnlyMine={data.settings?.gitDefaultOnlyMine ?? true}
+          defaultCleanPrefix={data.settings?.gitDefaultCleanPrefix ?? true}
           onClose={() => setGitImportTarget(null)}
           onImported={(tasks, importedCount) => {
             if (tasks.length > 0) {
@@ -2154,10 +2202,47 @@ export const Dashboard: React.FC = () => {
         />
       ) : null}
 
-      {showCatModal ? (
-        <CategoryModal
+      {settingsOpen ? (
+        <SettingsModal
+          initialTab={settingsInitialTab}
+          settings={data.settings ?? {}}
+          themeMode={themeMode}
           categories={data.categories}
-          onClose={() => setShowCatModal(false)}
+          defaultAiModel={data.defaultAiModel}
+          availableAiModels={data.availableAiModels}
+          onClose={() => setSettingsOpen(false)}
+          onChangeThemeMode={(mode) => {
+            setThemeMode(mode);
+            try {
+              localStorage.setItem(THEME_STORAGE_KEY, mode);
+            } catch {
+              // ignore
+            }
+          }}
+          onSaveSettings={async (nextSettings: WorkspaceSettings) => {
+            const prevSidebarTitle = (data.settings?.sidebarTitle ?? '').trim();
+            const { settings: saved } = await api.saveSettings(nextSettings);
+            syncSidebarTitleStorage(saved.sidebarTitle);
+            setData((prev) => ({ ...prev, settings: saved }));
+            if (typeof saved.defaultShowDoneProjects === 'boolean') {
+              setShowDoneProjects(saved.defaultShowDoneProjects);
+            }
+            if (typeof saved.defaultShowTodayDone === 'boolean') {
+              setShowTodayDone(saved.defaultShowTodayDone);
+            }
+            if (typeof saved.defaultShowEarlierDone === 'boolean') {
+              setShowEarlierDone(saved.defaultShowEarlierDone);
+            }
+            if (saved.defaultReportPeriod) {
+              setDrawerPeriod(saved.defaultReportPeriod);
+            }
+            const nextSidebarTitle = (saved.sidebarTitle ?? '').trim();
+            if (prevSidebarTitle !== nextSidebarTitle) {
+              showToast('设置已保存（侧边栏名称如未即时刷新，请刷新页面生效）');
+            } else {
+              showToast('系统设置已保存');
+            }
+          }}
           onSaveCategories={async (next) => {
             const { categories } = await api.saveCategories(next);
             setData((prev) => ({ ...prev, categories }));

@@ -2,6 +2,15 @@ import React from 'react';
 import { Dashboard } from './components/Dashboard';
 
 const PANEL_ID = 'hpyer-personal-workspace';
+export const SIDEBAR_TITLE_STORAGE_KEY = 'hpw-sidebar-title';
+
+function readCustomSidebarTitle(): string {
+  try {
+    return (localStorage.getItem(SIDEBAR_TITLE_STORAGE_KEY) ?? '').trim();
+  } catch {
+    return '';
+  }
+}
 
 interface LocaleService {
   t?: (key: string, fallback?: string) => string;
@@ -50,7 +59,8 @@ export function apply(ctx: ClientContext): void {
   });
 
   const getLabel = () =>
-    localeService?.t?.('sidebar.title', '我的工作台') ?? '我的工作台';
+    readCustomSidebarTitle() ||
+    (localeService?.t?.('sidebar.title', '我的工作台') ?? '我的工作台');
 
   ctx.effect(() => {
     const cleanups: Array<() => void> = [];

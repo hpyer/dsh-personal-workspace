@@ -8,6 +8,7 @@ import type {
   ReportRecord,
   Task,
   TaskCategory,
+  WorkspaceSettings,
   WorkspaceState,
 } from './types';
 
@@ -72,6 +73,12 @@ export const api = {
     request<{ categories: TaskCategory[] }>('/categories-save', {
       method: 'POST',
       body: JSON.stringify({ categories }),
+    }),
+
+  saveSettings: (settings: WorkspaceSettings) =>
+    request<{ settings: WorkspaceSettings }>('/settings-save', {
+      method: 'POST',
+      body: JSON.stringify({ settings }),
     }),
 
   addTask: (payload: { projectId: string; title: string; category?: string; note?: string }) =>

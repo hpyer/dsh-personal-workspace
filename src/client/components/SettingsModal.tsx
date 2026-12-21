@@ -1,0 +1,588 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import type {
+  AiOptimizeStyle,
+  DefaultAiModelInfo,
+  ReportPeriod,
+  TaskCategory,
+  ThemeMode,
+  WorkspaceSettings,
+} from '../types';
+import { CAT_PALETTE, PERIOD_LABELS } from '../utils';
+import { ColorPickerTrigger } from './ColorPickerPopover';
+import { HpwSelect, type SelectOption } from './HpwSelect';
+
+export type SettingsTab = 'appearance' | 'categories' | 'ai' | 'git';
+
+interface SettingsModalProps {
+  initialTab?: SettingsTab;
+  settings: WorkspaceSettings;
+  themeMode: ThemeMode;
+  categories: TaskCategory[];
+  defaultAiModel?: DefaultAiModelInfo | null;
+  availableAiModels?: DefaultAiModelInfo[];
+  onClose: () => void;
+  onChangeThemeMode: (mode: ThemeMode) => void;
+  onSaveSettings: (next: WorkspaceSettings) => Promise<void>;
+  onSaveCategories: (next: TaskCategory[]) => Promise<void>;
+  onToast: (msg: string) => void;
+}
+
+const ALL_PERIODS: ReportPeriod[] = [
+  'day',
+  'week',
+  'month',
+  'quarter',
+  'half_year',
+  'year',
+];
+
+const STYLE_OPTIONS: Array<{ value: AiOptimizeStyle; label: string }> = [
+  { value: 'balanced', label: '均衡清晰（推荐）' },
+  { value: 'concise', label: '极致精简' },
+  { value: 'detailed', label: '详实完整' },
+  { value: 'executive', label: '汇报导向' },
+];
+
+export const SettingsModal: React.FC<SettingsModalProps> = ({
+  initialTab = 'appearance',
+  settings,
+  themeMode,
+  categories,
+  defaultAiModel,
+  availableAiModels = [],
+  onClose,
+  onChangeThemeMode,
+  onSaveSettings,
+  onSaveCategories,
+  onToast,
+}) => {
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
+  const [draft, setDraft] = useState<WorkspaceSettings>(() => ({
+    sidebarTitle: settings.sidebarTitle ?? '',
+    userName: settings.userName ?? '',
+    defaultShowDoneProjects: settings.defaultShowDoneProjects ?? false,
+    defaultShowTodayDone: settings.defaultShowTodayDone ?? true,
+    defaultShowEarlierDone: settings.defaultShowEarlierDone ?? false,
+    defaultTaskCategory: settings.defaultTaskCategory ?? '',
+    showTaskDuration: settings.showTaskDuration ?? true,
+    aiModelMode: settings.aiModelMode ?? 'system',
+    aiCustomProvider: settings.aiCustomProvider ?? '',
+    aiCustomModel: settings.aiCustomModel ?? '',
+    aiOptimizeStyle: settings.aiOptimizeStyle ?? 'balanced',
+    aiCustomPrompt: settings.aiCustomPrompt ?? '',
+    defaultReportPeriod: settings.defaultReportPeriod ?? 'day',
+    gitDefaultOnlyMine: settings.gitDefaultOnlyMine ?? true,
+    gitDefaultCleanPrefix: settings.gitDefaultCleanPrefix ?? true,
+  }));
+  const [saving, setSaving] = useState(false);
+
+  // 分类管理状态（即时保存）
+  const [catList, setCatList] = useState<TaskCategory[]>(() =>
+    categories.map((c) => ({ ...c })),
+  );
+  const [newCatName, setNewCatName] = useState('');
+  const [newCatColor, setNewCatColor] = useState(CAT_PALETTE[0]);
+
+  useEffect(() => {
+    setCatList(categories.map((c) => ({ ...c })));
+  }, [categories]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !saving) onClose();
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose, saving]);
+
+  const persistCategories = async (next: TaskCategory[]) => {
+    setCatList(next);
+    await onSaveCategories(next);
+  };
+
+  const handleAddCategory = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newCatName.trim();
+    if (!trimmed) return;
+    if (catList.some((c) => c.name === trimmed)) {
+      onToast('该分类名称已存在');
+      return;
+    }
+    const next: TaskCategory[] = [
+      ...catList,
+      {
+        id: `cat-${Date.now()}`,
+        name: trimmed,
+        color: newCatColor,
+        order: catList.length,
+      },
+    ];
+    setNewCatName('');
+    await persistCategories(next);
+    onToast(`已新增分类「${trimmed}」`);
+  };
+
+  const handleSave = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await onSaveSettings(draft);
+      onClose();
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : '保存设置失败');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // 将 DSH 已配置的模型按 Provider 分组，顶部固定「跟随系统默认模型」
+  const aiModelOptions = useMemo<SelectOption[]>(() => {
+    const defaultLabel =
+      defaultAiModel?.model
+        ? `跟随系统默认（${defaultAiModel.model}）`
+        : '跟随系统默认';
+
+    const opts: SelectOption[] = [{ value: '', icon: '✨', label: defaultLabel }];
+
+    const byProvider = new Map<string, DefaultAiModelInfo[]>();
+    for (const m of availableAiModels) {
+      const list = byProvider.get(m.provider) ?? [];
+      list.push(m);
+      byProvider.set(m.provider, list);
+    }
+
+    // 若已保存的自定义模型不在当前目录中，仍保留在对应分组下以防选中态丢失
+    if (
+      draft.aiModelMode === 'custom' &&
+      draft.aiCustomProvider &&
+      draft.aiCustomModel &&
+      !availableAiModels.some(
+        (m) => m.provider === draft.aiCustomProvider && m.model === draft.aiCustomModel,
+      )
+    ) {
+      const list = byProvider.get(draft.aiCustomProvider) ?? [];
+      list.push({ provider: draft.aiCustomProvider, model: draft.aiCustomModel });
+      byProvider.set(draft.aiCustomProvider, list);
+    }
+
+    for (const [provider, models] of byProvider.entries()) {
+      for (const m of models) {
+        opts.push({
+          value: `${m.provider}::${m.model}`,
+          group: provider,
+          label: m.label && m.label !== m.model ? `${m.label} (${m.model})` : m.model,
+        });
+      }
+    }
+    return opts;
+  }, [availableAiModels, defaultAiModel, draft.aiModelMode, draft.aiCustomProvider, draft.aiCustomModel]);
+
+  const currentAiModelValue =
+    draft.aiModelMode === 'custom' && draft.aiCustomProvider && draft.aiCustomModel
+      ? `${draft.aiCustomProvider}::${draft.aiCustomModel}`
+      : '';
+
+  const tabs: Array<{ id: SettingsTab; icon: string; label: string }> = [
+    { id: 'appearance', icon: '🎨', label: '外观' },
+    { id: 'categories', icon: '🏷️', label: '任务与分类' },
+    { id: 'ai', icon: '🤖', label: 'AI 与报告' },
+    { id: 'git', icon: '🔀', label: 'Git' },
+  ];
+
+  return (
+    <div
+      className="hpw-modal-backdrop"
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !saving) onClose();
+      }}
+    >
+      <div className="hpw-modal hpw-modal-lg hpw-settings-modal">
+        <div className="hpw-modal-head">
+          <span>⚙️ 系统设置</span>
+          <button
+            type="button"
+            className="hpw-btn hpw-btn-icon hpw-btn-ghost"
+            data-tip="关闭"
+            onClick={onClose}
+          >
+            ✕
+          </button>
+        </div>
+
+        <div className="hpw-settings-tabs" role="tablist">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              className={`hpw-settings-tab ${activeTab === tab.id ? 'is-active' : ''}`}
+              onClick={() => setActiveTab(tab.id)}
+            >
+              <span>{tab.icon}</span>
+              <span>{tab.label}</span>
+            </button>
+          ))}
+        </div>
+
+        <div className="hpw-modal-body hpw-settings-body">
+          {activeTab === 'appearance' ? (
+            <div className="hpw-settings-section">
+              <div className="hpw-field">
+                <label>侧边栏名称</label>
+                <input
+                  className="hpw-input"
+                  value={draft.sidebarTitle ?? ''}
+                  onChange={(e) =>
+                    setDraft((prev) => ({ ...prev, sidebarTitle: e.target.value }))
+                  }
+                  placeholder="默认：我的工作台"
+                  maxLength={40}
+                />
+                <span className="hpw-settings-hint">修改后如未生效请刷新页面</span>
+              </div>
+
+              <div className="hpw-field">
+                <label>问候称呼</label>
+                <input
+                  className="hpw-input"
+                  value={draft.userName ?? ''}
+                  onChange={(e) =>
+                    setDraft((prev) => ({ ...prev, userName: e.target.value }))
+                  }
+                  placeholder="如：Hpyer"
+                  maxLength={40}
+                />
+              </div>
+
+              <div className="hpw-field">
+                <label>主题模式</label>
+                <HpwSelect
+                  value={themeMode}
+                  options={[
+                    { value: 'system', icon: '💻', label: '跟随系统' },
+                    { value: 'light', icon: '☀️', label: '浅色' },
+                    { value: 'dark', icon: '🌙', label: '深色' },
+                  ]}
+                  onChange={(val) => onChangeThemeMode(val as ThemeMode)}
+                />
+              </div>
+
+              <div className="hpw-settings-divider" />
+
+              <div className="hpw-settings-group-title">默认展开</div>
+              <label className="hpw-settings-toggle-row">
+                <span className="hpw-settings-toggle-title">已完成项目</span>
+                <input
+                  type="checkbox"
+                  checked={Boolean(draft.defaultShowDoneProjects)}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      defaultShowDoneProjects: e.target.checked,
+                    }))
+                  }
+                />
+              </label>
+
+              <label className="hpw-settings-toggle-row">
+                <span className="hpw-settings-toggle-title">今日已完成</span>
+                <input
+                  type="checkbox"
+                  checked={draft.defaultShowTodayDone !== false}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      defaultShowTodayDone: e.target.checked,
+                    }))
+                  }
+                />
+              </label>
+
+              <label className="hpw-settings-toggle-row">
+                <span className="hpw-settings-toggle-title">更早已完成</span>
+                <input
+                  type="checkbox"
+                  checked={Boolean(draft.defaultShowEarlierDone)}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      defaultShowEarlierDone: e.target.checked,
+                    }))
+                  }
+                />
+              </label>
+            </div>
+          ) : null}
+
+          {activeTab === 'categories' ? (
+            <div className="hpw-settings-section">
+              <div className="hpw-field">
+                <label>默认任务分类</label>
+                <HpwSelect
+                  value={draft.defaultTaskCategory ?? ''}
+                  options={[
+                    {
+                      value: '',
+                      label: '无分类',
+                      dotColor: 'var(--hpw-text-tertiary)',
+                    },
+                    {
+                      value: '__last__',
+                      label: '记住上次选择',
+                      icon: '🕘',
+                    },
+                    ...catList.map((c) => ({
+                      value: c.name,
+                      label: c.name,
+                      dotColor: c.color,
+                    })),
+                  ]}
+                  onChange={(val) =>
+                    setDraft((prev) => ({ ...prev, defaultTaskCategory: val }))
+                  }
+                />
+              </div>
+
+              <label className="hpw-settings-toggle-row">
+                <span className="hpw-settings-toggle-title">显示任务耗时</span>
+                <input
+                  type="checkbox"
+                  checked={draft.showTaskDuration !== false}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      showTaskDuration: e.target.checked,
+                    }))
+                  }
+                />
+              </label>
+
+              <div className="hpw-settings-divider" />
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <span className="hpw-settings-group-title">分类管理</span>
+                <span className="hpw-settings-hint">即时生效，不影响历史任务</span>
+              </div>
+
+              <form
+                onSubmit={handleAddCategory}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '9px 10px',
+                  borderRadius: 9,
+                  background: 'var(--hpw-bg-primary)',
+                  border: '1px solid var(--hpw-border-primary)',
+                }}
+              >
+                <ColorPickerTrigger
+                  color={newCatColor}
+                  tip="选择配色"
+                  onChange={setNewCatColor}
+                />
+                <input
+                  className="hpw-input"
+                  value={newCatName}
+                  onChange={(e) => setNewCatName(e.target.value)}
+                  placeholder="新分类名称"
+                  required
+                />
+                <button type="submit" className="hpw-btn hpw-btn-primary">
+                  新增
+                </button>
+              </form>
+
+              <div className="hpw-cat-manage-list">
+                {catList.map((cat) => (
+                  <div key={cat.id} className="hpw-cat-row">
+                    <ColorPickerTrigger
+                      color={cat.color}
+                      tip="点击修改配色"
+                      onChange={(nextColor) => {
+                        const next = catList.map((c) =>
+                          c.id === cat.id ? { ...c, color: nextColor } : c,
+                        );
+                        void persistCategories(next);
+                      }}
+                    />
+                    <input
+                      className="hpw-input"
+                      style={{ height: 28, flex: 1 }}
+                      value={cat.name}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        setCatList((prev) =>
+                          prev.map((c) => (c.id === cat.id ? { ...c, name: val } : c)),
+                        );
+                      }}
+                      onBlur={() => {
+                        const trimmed = cat.name.trim();
+                        if (!trimmed) return;
+                        const next = catList.map((c) =>
+                          c.id === cat.id ? { ...c, name: trimmed } : c,
+                        );
+                        void persistCategories(next);
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="hpw-btn hpw-btn-sm hpw-btn-ghost"
+                      style={{ color: 'var(--hpw-danger)' }}
+                      onClick={() => {
+                        const next = catList.filter((c) => c.id !== cat.id);
+                        void persistCategories(next);
+                        onToast(`已删除分类「${cat.name}」（历史任务保留原分类）`);
+                      }}
+                    >
+                      删除
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {activeTab === 'ai' ? (
+            <div className="hpw-settings-section">
+              <div className="hpw-field">
+                <label>AI 模型</label>
+                <HpwSelect
+                  value={currentAiModelValue}
+                  options={aiModelOptions}
+                  onChange={(val) => {
+                    if (!val) {
+                      setDraft((prev) => ({
+                        ...prev,
+                        aiModelMode: 'system',
+                        aiCustomProvider: '',
+                        aiCustomModel: '',
+                      }));
+                      return;
+                    }
+                    const idx = val.indexOf('::');
+                    if (idx > 0) {
+                      setDraft((prev) => ({
+                        ...prev,
+                        aiModelMode: 'custom',
+                        aiCustomProvider: val.slice(0, idx),
+                        aiCustomModel: val.slice(idx + 2),
+                      }));
+                    }
+                  }}
+                />
+              </div>
+
+              <div className="hpw-field">
+                <label>润色风格</label>
+                <HpwSelect
+                  value={draft.aiOptimizeStyle ?? 'balanced'}
+                  options={STYLE_OPTIONS}
+                  onChange={(val) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      aiOptimizeStyle: val as AiOptimizeStyle,
+                    }))
+                  }
+                />
+              </div>
+
+              <div className="hpw-field">
+                <label>附加指令</label>
+                <textarea
+                  className="hpw-task-note-textarea"
+                  value={draft.aiCustomPrompt ?? ''}
+                  onChange={(e) =>
+                    setDraft((prev) => ({ ...prev, aiCustomPrompt: e.target.value }))
+                  }
+                  placeholder="可选，如：每条不超过 35 字"
+                  maxLength={500}
+                />
+              </div>
+
+              <div className="hpw-field">
+                <label>默认报告周期</label>
+                <HpwSelect
+                  value={draft.defaultReportPeriod ?? 'day'}
+                  options={ALL_PERIODS.map((p) => ({
+                    value: p,
+                    label: PERIOD_LABELS[p],
+                  }))}
+                  onChange={(val) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      defaultReportPeriod: val as ReportPeriod,
+                    }))
+                  }
+                />
+              </div>
+            </div>
+          ) : null}
+
+          {activeTab === 'git' ? (
+            <div className="hpw-settings-section">
+              <label className="hpw-settings-toggle-row">
+                <div>
+                  <div className="hpw-settings-toggle-title">默认仅看我的提交</div>
+                  <div className="hpw-settings-hint">按本地 Git 作者过滤</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={draft.gitDefaultOnlyMine !== false}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      gitDefaultOnlyMine: e.target.checked,
+                    }))
+                  }
+                />
+              </label>
+
+              <label className="hpw-settings-toggle-row">
+                <div>
+                  <div className="hpw-settings-toggle-title">自动清洗前缀并匹配分类</div>
+                  <div className="hpw-settings-hint">去除 feat:/fix: 等规范前缀</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={draft.gitDefaultCleanPrefix !== false}
+                  onChange={(e) =>
+                    setDraft((prev) => ({
+                      ...prev,
+                      gitDefaultCleanPrefix: e.target.checked,
+                    }))
+                  }
+                />
+              </label>
+            </div>
+          ) : null}
+        </div>
+
+        <div className="hpw-modal-foot">
+          <button
+            type="button"
+            className="hpw-btn hpw-btn-ghost"
+            onClick={onClose}
+            disabled={saving}
+          >
+            取消
+          </button>
+          <button
+            type="button"
+            className="hpw-btn hpw-btn-primary"
+            onClick={() => void handleSave()}
+            disabled={saving}
+          >
+            {saving ? '保存中...' : '保存设置'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};

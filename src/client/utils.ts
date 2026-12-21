@@ -98,15 +98,17 @@ export function getStartOfWeek(now: Date): Date {
   return d;
 }
 
-export function getGreeting(now: Date = new Date()): string {
+export function getGreeting(now: Date = new Date(), userName?: string): string {
   const h = now.getHours();
-  if (h < 6) return '夜深了，早点休息，别太拼啦';
-  if (h < 9) return '早上好，新的一天，元气满满';
-  if (h < 12) return '上午好，专注推进今天的核心目标';
-  if (h < 14) return '中午好，记得好好吃饭、小憩片刻';
-  if (h < 18) return '下午好，稳步向前，保持好节奏';
-  if (h < 22) return '晚上好，忙碌了一天，辛苦啦';
-  return '夜色已深，收尾整理一下准备休息吧';
+  const name = (userName ?? '').trim();
+  const suffix = name ? `，${name}` : '';
+  if (h < 6) return `夜深了${suffix}，早点休息，别太拼啦`;
+  if (h < 9) return `早上好${suffix}，新的一天，元气满满`;
+  if (h < 12) return `上午好${suffix}，专注推进今天的核心目标`;
+  if (h < 14) return `中午好${suffix}，记得好好吃饭、小憩片刻`;
+  if (h < 18) return `下午好${suffix}，稳步向前，保持好节奏`;
+  if (h < 22) return `晚上好${suffix}，忙碌了一天，辛苦啦`;
+  return `夜色已深${suffix}，收尾整理一下准备休息吧`;
 }
 
 export function getPathBasename(fullPath: string): string {

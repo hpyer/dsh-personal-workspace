@@ -36,6 +36,8 @@ interface GitCommitImportModalProps {
   existingCommitHashes: Set<string>;
   initialCommits?: GitCommitItem[];
   initialAuthor?: string;
+  defaultOnlyMine?: boolean;
+  defaultCleanPrefix?: boolean;
   onClose: () => void;
   onImported: (tasks: Task[], importedCount: number) => void;
   onToast: (msg: string) => void;
@@ -47,6 +49,8 @@ export const GitCommitImportModal: React.FC<GitCommitImportModalProps> = ({
   existingCommitHashes,
   initialCommits,
   initialAuthor,
+  defaultOnlyMine = true,
+  defaultCleanPrefix = true,
   onClose,
   onImported,
   onToast,
@@ -55,8 +59,8 @@ export const GitCommitImportModal: React.FC<GitCommitImportModalProps> = ({
   const [preset, setPreset] = useState<DatePreset>('7d');
   const [sinceDate, setSinceDate] = useState(defaultRange.since);
   const [untilDate, setUntilDate] = useState(defaultRange.until);
-  const [onlyMine, setOnlyMine] = useState(true);
-  const [cleanPrefix, setCleanPrefix] = useState(true);
+  const [onlyMine, setOnlyMine] = useState(defaultOnlyMine);
+  const [cleanPrefix, setCleanPrefix] = useState(defaultCleanPrefix);
   const [includeBodyNote, setIncludeBodyNote] = useState(true);
 
   const [commits, setCommits] = useState<GitCommitItem[]>(initialCommits ?? []);
