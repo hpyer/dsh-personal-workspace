@@ -9,6 +9,7 @@ export type ReportPeriod =
   | 'year';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
+export type ThemeColor = 'indigo' | 'ocean' | 'emerald' | 'amber' | 'rose' | 'violet';
 
 export interface TaskCategory {
   id: string;
@@ -100,6 +101,7 @@ export type AiOptimizeStyle = 'balanced' | 'concise' | 'detailed' | 'executive';
 export interface WorkspaceSettings {
   sidebarTitle?: string;
   userName?: string;
+  themeColor?: ThemeColor;
   defaultShowDoneProjects?: boolean;
   defaultShowTodayDone?: boolean;
   defaultShowEarlierDone?: boolean;

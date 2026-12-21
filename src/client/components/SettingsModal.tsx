@@ -4,6 +4,7 @@ import type {
   DefaultAiModelInfo,
   ReportPeriod,
   TaskCategory,
+  ThemeColor,
   ThemeMode,
   WorkspaceSettings,
 } from '../types';
@@ -17,15 +18,26 @@ interface SettingsModalProps {
   initialTab?: SettingsTab;
   settings: WorkspaceSettings;
   themeMode: ThemeMode;
+  themeColor: ThemeColor;
   categories: TaskCategory[];
   defaultAiModel?: DefaultAiModelInfo | null;
   availableAiModels?: DefaultAiModelInfo[];
-  onClose: () => void;
+  onClose: (saved?: boolean) => void;
   onChangeThemeMode: (mode: ThemeMode) => void;
+  onChangeThemeColor: (color: ThemeColor) => void;
   onSaveSettings: (next: WorkspaceSettings) => Promise<void>;
   onSaveCategories: (next: TaskCategory[]) => Promise<void>;
   onToast: (msg: string) => void;
 }
+
+const THEME_COLOR_PRESETS: Array<{ id: ThemeColor; label: string; swatch: string }> = [
+  { id: 'indigo', label: '极光靛蓝', swatch: 'linear-gradient(135deg, #6366f1, #22d3ee)' },
+  { id: 'ocean', label: '深海蔚蓝', swatch: 'linear-gradient(135deg, #3b82f6, #38bdf8)' },
+  { id: 'emerald', label: '森屿青绿', swatch: 'linear-gradient(135deg, #10b981, #2dd4bf)' },
+  { id: 'amber', label: '暖阳琥珀', swatch: 'linear-gradient(135deg, #f59e0b, #fb923c)' },
+  { id: 'rose', label: '绯樱玫红', swatch: 'linear-gradient(135deg, #f43f5e, #ec4899)' },
+  { id: 'violet', label: '星云紫韵', swatch: 'linear-gradient(135deg, #8b5cf6, #c084fc)' },
+];
 
 const ALL_PERIODS: ReportPeriod[] = [
   'day',
@@ -47,11 +59,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   initialTab = 'appearance',
   settings,
   themeMode,
+  themeColor,
   categories,
   defaultAiModel,
   availableAiModels = [],
   onClose,
   onChangeThemeMode,
+  onChangeThemeColor,
   onSaveSettings,
   onSaveCategories,
   onToast,
@@ -60,6 +74,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [draft, setDraft] = useState<WorkspaceSettings>(() => ({
     sidebarTitle: settings.sidebarTitle ?? '',
     userName: settings.userName ?? '',
+    themeColor: settings.themeColor ?? themeColor,
     defaultShowDoneProjects: settings.defaultShowDoneProjects ?? false,
     defaultShowTodayDone: settings.defaultShowTodayDone ?? true,
     defaultShowEarlierDone: settings.defaultShowEarlierDone ?? false,
@@ -127,7 +142,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setSaving(true);
     try {
       await onSaveSettings(draft);
-      onClose();
+      onClose(true);
     } catch (err) {
       onToast(err instanceof Error ? err.message : '保存设置失败');
     } finally {
@@ -203,7 +218,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             type="button"
             className="hpw-btn hpw-btn-icon hpw-btn-ghost"
             data-tip="关闭"
-            onClick={onClose}
+            onClick={() => onClose(false)}
           >
             ✕
           </button>
@@ -269,6 +284,32 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     ]}
                     onChange={(val) => onChangeThemeMode(val as ThemeMode)}
                   />
+                </div>
+
+                <div className="hpw-field">
+                  <label>主题配色</label>
+                  <div className="hpw-theme-swatches" role="radiogroup" aria-label="主题配色">
+                    {THEME_COLOR_PRESETS.map((preset) => {
+                      const active = (draft.themeColor ?? themeColor) === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          className={`hpw-theme-swatch ${active ? 'is-active' : ''}`}
+                          style={{ background: preset.swatch }}
+                          data-tip={preset.label}
+                          onClick={() => {
+                            setDraft((prev) => ({ ...prev, themeColor: preset.id }));
+                            onChangeThemeColor(preset.id);
+                          }}
+                        >
+                          {active ? '✓' : null}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
               </div>
 
@@ -583,7 +624,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           <button
             type="button"
             className="hpw-btn hpw-btn-ghost"
-            onClick={onClose}
+            onClick={() => onClose(false)}
             disabled={saving}
           >
             取消

@@ -81,6 +81,132 @@ const CSS_TEXT = `
   color-scheme: light;
 }
 
+/* 主题配色预设（深色 + 浅色双模式适配） */
+.hpw-shell[data-hpw-accent="ocean"] {
+  --hpw-brand-primary: #3b82f6;
+  --hpw-brand-secondary: #38bdf8;
+  --hpw-brand-hover: #60a5fa;
+  --hpw-brand-soft: rgba(59, 130, 246, 0.18);
+  --hpw-bg-active: rgba(59, 130, 246, 0.16);
+  --hpw-glow: 0 0 24px rgba(59, 130, 246, 0.24);
+  --hpw-aurora: radial-gradient(60% 38% at 14% 0%, rgba(59, 130, 246, 0.22) 0%, transparent 70%),
+                radial-gradient(45% 32% at 88% 4%, rgba(56, 189, 248, 0.15) 0%, transparent 72%);
+  --hpw-add-bg: rgba(59, 130, 246, 0.14);
+  --hpw-add-border: rgba(96, 165, 250, 0.48);
+}
+.hpw-shell[data-hpw-theme="light"][data-hpw-accent="ocean"] {
+  --hpw-brand-primary: #2563eb;
+  --hpw-brand-secondary: #0284c7;
+  --hpw-brand-hover: #1d4ed8;
+  --hpw-brand-soft: rgba(37, 99, 235, 0.10);
+  --hpw-bg-active: rgba(37, 99, 235, 0.10);
+  --hpw-glow: 0 6px 20px rgba(37, 99, 235, 0.20);
+  --hpw-aurora: radial-gradient(58% 36% at 12% 0%, rgba(37, 99, 235, 0.12) 0%, transparent 70%),
+                radial-gradient(45% 30% at 88% 4%, rgba(2, 132, 199, 0.10) 0%, transparent 72%);
+  --hpw-add-bg: rgba(37, 99, 235, 0.07);
+  --hpw-add-border: rgba(37, 99, 235, 0.38);
+}
+
+.hpw-shell[data-hpw-accent="emerald"] {
+  --hpw-brand-primary: #10b981;
+  --hpw-brand-secondary: #2dd4bf;
+  --hpw-brand-hover: #34d399;
+  --hpw-brand-soft: rgba(16, 185, 129, 0.18);
+  --hpw-bg-active: rgba(16, 185, 129, 0.16);
+  --hpw-glow: 0 0 24px rgba(16, 185, 129, 0.22);
+  --hpw-aurora: radial-gradient(60% 38% at 14% 0%, rgba(16, 185, 129, 0.20) 0%, transparent 70%),
+                radial-gradient(45% 32% at 88% 4%, rgba(45, 212, 191, 0.14) 0%, transparent 72%);
+  --hpw-add-bg: rgba(16, 185, 129, 0.14);
+  --hpw-add-border: rgba(52, 211, 153, 0.48);
+}
+.hpw-shell[data-hpw-theme="light"][data-hpw-accent="emerald"] {
+  --hpw-brand-primary: #059669;
+  --hpw-brand-secondary: #0d9488;
+  --hpw-brand-hover: #047857;
+  --hpw-brand-soft: rgba(5, 150, 105, 0.10);
+  --hpw-bg-active: rgba(5, 150, 105, 0.10);
+  --hpw-glow: 0 6px 20px rgba(5, 150, 105, 0.20);
+  --hpw-aurora: radial-gradient(58% 36% at 12% 0%, rgba(5, 150, 105, 0.12) 0%, transparent 70%),
+                radial-gradient(45% 30% at 88% 4%, rgba(13, 148, 136, 0.10) 0%, transparent 72%);
+  --hpw-add-bg: rgba(5, 150, 105, 0.07);
+  --hpw-add-border: rgba(5, 150, 105, 0.38);
+}
+
+.hpw-shell[data-hpw-accent="amber"] {
+  --hpw-brand-primary: #f59e0b;
+  --hpw-brand-secondary: #fb923c;
+  --hpw-brand-hover: #fbbf24;
+  --hpw-brand-soft: rgba(245, 158, 11, 0.18);
+  --hpw-bg-active: rgba(245, 158, 11, 0.16);
+  --hpw-glow: 0 0 24px rgba(245, 158, 11, 0.22);
+  --hpw-aurora: radial-gradient(60% 38% at 14% 0%, rgba(245, 158, 11, 0.18) 0%, transparent 70%),
+                radial-gradient(45% 32% at 88% 4%, rgba(251, 146, 60, 0.14) 0%, transparent 72%);
+  --hpw-add-bg: rgba(245, 158, 11, 0.14);
+  --hpw-add-border: rgba(251, 191, 36, 0.48);
+}
+.hpw-shell[data-hpw-theme="light"][data-hpw-accent="amber"] {
+  --hpw-brand-primary: #d97706;
+  --hpw-brand-secondary: #ea580c;
+  --hpw-brand-hover: #b45309;
+  --hpw-brand-soft: rgba(217, 119, 6, 0.10);
+  --hpw-bg-active: rgba(217, 119, 6, 0.10);
+  --hpw-glow: 0 6px 20px rgba(217, 119, 6, 0.20);
+  --hpw-aurora: radial-gradient(58% 36% at 12% 0%, rgba(217, 119, 6, 0.12) 0%, transparent 70%),
+                radial-gradient(45% 30% at 88% 4%, rgba(234, 88, 12, 0.10) 0%, transparent 72%);
+  --hpw-add-bg: rgba(217, 119, 6, 0.07);
+  --hpw-add-border: rgba(217, 119, 6, 0.38);
+}
+
+.hpw-shell[data-hpw-accent="rose"] {
+  --hpw-brand-primary: #f43f5e;
+  --hpw-brand-secondary: #fb7185;
+  --hpw-brand-hover: #fb7185;
+  --hpw-brand-soft: rgba(244, 63, 94, 0.18);
+  --hpw-bg-active: rgba(244, 63, 94, 0.16);
+  --hpw-glow: 0 0 24px rgba(244, 63, 94, 0.22);
+  --hpw-aurora: radial-gradient(60% 38% at 14% 0%, rgba(244, 63, 94, 0.18) 0%, transparent 70%),
+                radial-gradient(45% 32% at 88% 4%, rgba(236, 72, 153, 0.14) 0%, transparent 72%);
+  --hpw-add-bg: rgba(244, 63, 94, 0.14);
+  --hpw-add-border: rgba(251, 113, 133, 0.48);
+}
+.hpw-shell[data-hpw-theme="light"][data-hpw-accent="rose"] {
+  --hpw-brand-primary: #e11d48;
+  --hpw-brand-secondary: #db2777;
+  --hpw-brand-hover: #be123c;
+  --hpw-brand-soft: rgba(225, 29, 72, 0.10);
+  --hpw-bg-active: rgba(225, 29, 72, 0.10);
+  --hpw-glow: 0 6px 20px rgba(225, 29, 72, 0.20);
+  --hpw-aurora: radial-gradient(58% 36% at 12% 0%, rgba(225, 29, 72, 0.11) 0%, transparent 70%),
+                radial-gradient(45% 30% at 88% 4%, rgba(219, 39, 119, 0.09) 0%, transparent 72%);
+  --hpw-add-bg: rgba(225, 29, 72, 0.07);
+  --hpw-add-border: rgba(225, 29, 72, 0.38);
+}
+
+.hpw-shell[data-hpw-accent="violet"] {
+  --hpw-brand-primary: #8b5cf6;
+  --hpw-brand-secondary: #c084fc;
+  --hpw-brand-hover: #a78bfa;
+  --hpw-brand-soft: rgba(139, 92, 246, 0.18);
+  --hpw-bg-active: rgba(139, 92, 246, 0.16);
+  --hpw-glow: 0 0 24px rgba(139, 92, 246, 0.24);
+  --hpw-aurora: radial-gradient(60% 38% at 14% 0%, rgba(139, 92, 246, 0.22) 0%, transparent 70%),
+                radial-gradient(45% 32% at 88% 4%, rgba(192, 132, 252, 0.15) 0%, transparent 72%);
+  --hpw-add-bg: rgba(139, 92, 246, 0.14);
+  --hpw-add-border: rgba(167, 139, 250, 0.48);
+}
+.hpw-shell[data-hpw-theme="light"][data-hpw-accent="violet"] {
+  --hpw-brand-primary: #7c3aed;
+  --hpw-brand-secondary: #9333ea;
+  --hpw-brand-hover: #6d28d9;
+  --hpw-brand-soft: rgba(124, 58, 237, 0.10);
+  --hpw-bg-active: rgba(124, 58, 237, 0.10);
+  --hpw-glow: 0 6px 20px rgba(124, 58, 237, 0.20);
+  --hpw-aurora: radial-gradient(58% 36% at 12% 0%, rgba(124, 58, 237, 0.12) 0%, transparent 70%),
+                radial-gradient(45% 30% at 88% 4%, rgba(147, 51, 234, 0.10) 0%, transparent 72%);
+  --hpw-add-bg: rgba(124, 58, 237, 0.07);
+  --hpw-add-border: rgba(124, 58, 237, 0.38);
+}
+
 .hpw-shell, .hpw-shell * { box-sizing: border-box; }
 
 .hpw-shell {
@@ -179,7 +305,7 @@ const CSS_TEXT = `
 
 .hpw-btn-primary {
   border: 1px solid transparent;
-  background: linear-gradient(135deg, var(--hpw-brand-primary), #4f46e5 55%, var(--hpw-brand-secondary));
+  background: linear-gradient(135deg, var(--hpw-brand-primary), var(--hpw-brand-hover) 52%, var(--hpw-brand-secondary));
   color: #ffffff;
   font-weight: 600;
   box-shadow: var(--hpw-glow);
@@ -1342,6 +1468,37 @@ const CSS_TEXT = `
 .hpw-settings-toggle-compact {
   height: 34px;
   padding: 0 11px;
+}
+.hpw-theme-swatches {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--hpw-border-primary);
+  background: var(--hpw-bg-primary);
+}
+.hpw-theme-swatch {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  padding: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+.hpw-theme-swatch:hover {
+  transform: scale(1.12);
+}
+.hpw-theme-swatch.is-active {
+  box-shadow: 0 0 0 2px var(--hpw-bg-elevated), 0 0 0 4px var(--hpw-brand-primary);
 }
 @media (max-width: 560px) {
   .hpw-settings-two-col,

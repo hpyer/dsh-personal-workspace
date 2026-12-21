@@ -56,10 +56,12 @@ export interface ReportRecord {
 
 export type AiModelMode = 'system' | 'custom';
 export type AiOptimizeStyle = 'balanced' | 'concise' | 'detailed' | 'executive';
+export type ThemeColor = 'indigo' | 'ocean' | 'emerald' | 'amber' | 'rose' | 'violet';
 
 export interface WorkspaceSettings {
   sidebarTitle?: string;
   userName?: string;
+  themeColor?: ThemeColor;
   defaultShowDoneProjects?: boolean;
   defaultShowTodayDone?: boolean;
   defaultShowEarlierDone?: boolean;

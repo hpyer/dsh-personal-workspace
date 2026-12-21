@@ -9,6 +9,7 @@ import type {
   ReportPeriod,
   ReportRecord,
   Task,
+  ThemeColor,
   ThemeMode,
   WorkspaceSettings,
   WorkspaceState,
@@ -40,8 +41,37 @@ import { ReportDrawer } from './ReportDrawer';
 import { SettingsModal, type SettingsTab } from './SettingsModal';
 
 const THEME_STORAGE_KEY = 'hpw-theme-mode';
+const THEME_COLOR_STORAGE_KEY = 'hpw-theme-color';
 const SIDEBAR_TITLE_STORAGE_KEY = 'hpw-sidebar-title';
 const LAST_CATEGORY_STORAGE_KEY = 'hpw-last-category';
+
+const VALID_THEME_COLORS: readonly ThemeColor[] = [
+  'indigo',
+  'ocean',
+  'emerald',
+  'amber',
+  'rose',
+  'violet',
+];
+
+function readStoredThemeColor(): ThemeColor {
+  try {
+    const val = localStorage.getItem(THEME_COLOR_STORAGE_KEY);
+    if (val && VALID_THEME_COLORS.includes(val as ThemeColor)) return val as ThemeColor;
+  } catch {
+    // ignore
+  }
+  return 'indigo';
+}
+
+function syncThemeColorStorage(color?: ThemeColor): void {
+  if (!color || !VALID_THEME_COLORS.includes(color)) return;
+  try {
+    localStorage.setItem(THEME_COLOR_STORAGE_KEY, color);
+  } catch {
+    // ignore
+  }
+}
 
 function syncSidebarTitleStorage(title?: string): void {
   try {
@@ -86,8 +116,9 @@ export const Dashboard: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
-  // 主题模式（默认跟随系统）
+  // 主题模式与配色（默认跟随系统 / 极光靛蓝）
   const [themeMode, setThemeMode] = useState<ThemeMode>(readStoredThemeMode);
+  const [themeColor, setThemeColor] = useState<ThemeColor>(readStoredThemeColor);
   const [systemDark, setSystemDark] = useState<boolean>(() =>
     typeof window !== 'undefined'
       ? window.matchMedia('(prefers-color-scheme: dark)').matches
@@ -193,6 +224,10 @@ export const Dashboard: React.FC = () => {
       if (!settingsAppliedRef.current) {
         settingsAppliedRef.current = true;
         const s = next.settings ?? {};
+        if (s.themeColor && VALID_THEME_COLORS.includes(s.themeColor)) {
+          setThemeColor(s.themeColor);
+          syncThemeColorStorage(s.themeColor);
+        }
         if (typeof s.defaultShowDoneProjects === 'boolean') {
           setShowDoneProjects(s.defaultShowDoneProjects);
         }
@@ -1184,6 +1219,7 @@ export const Dashboard: React.FC = () => {
       ref={shellRef}
       className="hpw-shell"
       data-hpw-theme={resolvedTheme}
+      data-hpw-accent={themeColor}
       onDragEnter={(e) => {
         if (!isExternalFileDrag(e)) return;
         e.preventDefault();
@@ -2207,10 +2243,18 @@ export const Dashboard: React.FC = () => {
           initialTab={settingsInitialTab}
           settings={data.settings ?? {}}
           themeMode={themeMode}
+          themeColor={themeColor}
           categories={data.categories}
           defaultAiModel={data.defaultAiModel}
           availableAiModels={data.availableAiModels}
-          onClose={() => setSettingsOpen(false)}
+          onClose={(saved) => {
+            setSettingsOpen(false);
+            // 仅在取消关闭时恢复已保存的配色，保存成功时不覆盖新配色
+            if (!saved) {
+              const savedColor = data.settings?.themeColor ?? readStoredThemeColor();
+              setThemeColor(savedColor);
+            }
+          }}
           onChangeThemeMode={(mode) => {
             setThemeMode(mode);
             try {
@@ -2219,10 +2263,17 @@ export const Dashboard: React.FC = () => {
               // ignore
             }
           }}
+          onChangeThemeColor={(color) => {
+            setThemeColor(color);
+          }}
           onSaveSettings={async (nextSettings: WorkspaceSettings) => {
             const prevSidebarTitle = (data.settings?.sidebarTitle ?? '').trim();
             const { settings: saved } = await api.saveSettings(nextSettings);
             syncSidebarTitleStorage(saved.sidebarTitle);
+            if (saved.themeColor) {
+              setThemeColor(saved.themeColor);
+              syncThemeColorStorage(saved.themeColor);
+            }
             setData((prev) => ({ ...prev, settings: saved }));
             if (typeof saved.defaultShowDoneProjects === 'boolean') {
               setShowDoneProjects(saved.defaultShowDoneProjects);

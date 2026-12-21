@@ -17,6 +17,7 @@ import type {
   ReportRecord,
   Task,
   TaskCategory,
+  ThemeColor,
   WorkspaceSettings,
   WorkspaceStore,
 } from './types.js';
@@ -159,10 +160,22 @@ export function registerWorkspaceRoutes(
     const body = await readJsonBody<{ settings?: WorkspaceSettings }>(req);
     const raw = body.settings && typeof body.settings === 'object' ? body.settings : {};
     const validStyles: readonly AiOptimizeStyle[] = ['balanced', 'concise', 'detailed', 'executive'];
+    const validThemeColors: readonly ThemeColor[] = [
+      'indigo',
+      'ocean',
+      'emerald',
+      'amber',
+      'rose',
+      'violet',
+    ];
 
     const sanitized: WorkspaceSettings = {
       sidebarTitle: typeof raw.sidebarTitle === 'string' ? raw.sidebarTitle.trim().slice(0, 40) : undefined,
       userName: typeof raw.userName === 'string' ? raw.userName.trim().slice(0, 40) : undefined,
+      themeColor:
+        raw.themeColor && validThemeColors.includes(raw.themeColor)
+          ? raw.themeColor
+          : 'indigo',
       defaultShowDoneProjects:
         typeof raw.defaultShowDoneProjects === 'boolean' ? raw.defaultShowDoneProjects : undefined,
       defaultShowTodayDone:
