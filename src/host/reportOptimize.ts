@@ -116,11 +116,45 @@ function extractProviderIds(raw: unknown): string[] {
   return ids;
 }
 
-export async function discoverAvailableModels(
-  holder: AiRuntimeHolder | undefined,
-): Promise<AvailableAiModel[]> {
-  if (!holder) return [];
+const MODEL_LIST_TIMEOUT_MS = 3_000;
+const MODEL_CACHE_TTL_MS = 60_000;
 
+interface ModelCacheEntry {
+  models: AvailableAiModel[];
+  expiresAt: number;
+  inFlight?: Promise<AvailableAiModel[]>;
+}
+
+const modelCacheByHolder = new WeakMap<AiRuntimeHolder, ModelCacheEntry>();
+
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms);
+    promise.then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
+}
+
+export function getCachedAvailableModels(
+  holder: AiRuntimeHolder | undefined,
+): AvailableAiModel[] {
+  if (!holder) return [];
+  const cached = modelCacheByHolder.get(holder);
+  if (!cached || Date.now() >= cached.expiresAt) return [];
+  return cached.models;
+}
+
+async function discoverAvailableModelsUncached(
+  holder: AiRuntimeHolder,
+): Promise<AvailableAiModel[]> {
   const merged: AvailableAiModel[] = [];
   const seen = new Set<string>();
   const append = (items: AvailableAiModel[]) => {
@@ -132,17 +166,26 @@ export async function discoverAvailableModels(
     }
   };
 
-  // 1. DSH 标准方式：先通过 ctx.llm.listProviders() 获取所有已注册 Provider，再逐一调用 ctx.llm.listModels(provider)
+  // 1. DSH 标准方式：先通过 ctx.llm.listProviders() 获取所有已注册 Provider，再并发调用 ctx.llm.listModels(provider)（带超时保护）
   if (typeof holder.llm?.listProviders === 'function' && typeof holder.llm?.listModels === 'function') {
     try {
-      const providersRaw = await holder.llm.listProviders();
+      const providersRaw = await withTimeout(
+        Promise.resolve(holder.llm.listProviders()),
+        MODEL_LIST_TIMEOUT_MS,
+      );
       const providerIds = extractProviderIds(providersRaw);
-      for (const providerId of providerIds) {
-        try {
-          const modelsRaw = await holder.llm.listModels(providerId);
-          append(normalizeModelList(modelsRaw, providerId));
-        } catch {
-          // 单个 provider 未实现 catalog 或暂不可用时跳过，不影响其他 provider
+      const settled = await Promise.allSettled(
+        providerIds.map(async (providerId) => {
+          const modelsRaw = await withTimeout(
+            Promise.resolve(holder.llm!.listModels!(providerId)),
+            MODEL_LIST_TIMEOUT_MS,
+          );
+          return normalizeModelList(modelsRaw, providerId);
+        }),
+      );
+      for (const item of settled) {
+        if (item.status === 'fulfilled') {
+          append(item.value);
         }
       }
     } catch {
@@ -162,7 +205,7 @@ export async function discoverAvailableModels(
   for (const fn of candidates) {
     if (typeof fn !== 'function') continue;
     try {
-      const res = await fn();
+      const res = await withTimeout(Promise.resolve(fn()), MODEL_LIST_TIMEOUT_MS);
       append(normalizeModelList(res));
       if (merged.length > 0) return merged;
     } catch {
@@ -170,6 +213,48 @@ export async function discoverAvailableModels(
     }
   }
   return merged;
+}
+
+export async function discoverAvailableModels(
+  holder: AiRuntimeHolder | undefined,
+  options?: { forceRefresh?: boolean },
+): Promise<AvailableAiModel[]> {
+  if (!holder) return [];
+  const existing = modelCacheByHolder.get(holder);
+  const now = Date.now();
+  if (!options?.forceRefresh && existing && now < existing.expiresAt) {
+    return existing.models;
+  }
+  if (existing?.inFlight) {
+    return existing.inFlight;
+  }
+
+  const inFlight = discoverAvailableModelsUncached(holder)
+    .then((models) => {
+      modelCacheByHolder.set(holder, {
+        models,
+        expiresAt: Date.now() + MODEL_CACHE_TTL_MS,
+      });
+      return models;
+    })
+    .catch(() => {
+      if (existing) {
+        modelCacheByHolder.set(holder, {
+          models: existing.models,
+          expiresAt: existing.expiresAt,
+        });
+        return existing.models;
+      }
+      return [];
+    });
+
+  modelCacheByHolder.set(holder, {
+    models: existing?.models ?? [],
+    expiresAt: existing?.expiresAt ?? 0,
+    inFlight,
+  });
+
+  return inFlight;
 }
 
 const OPTIMIZE_TIMEOUT_MS = 60_000;

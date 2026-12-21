@@ -6,6 +6,7 @@ import { readRecentGitCommits } from './git.js';
 import { generateReport } from './report.js';
 import {
   discoverAvailableModels,
+  getCachedAvailableModels,
   optimizeReportWithLlm,
   type AiRuntimeHolder,
 } from './reportOptimize.js';
@@ -147,17 +148,27 @@ export function registerWorkspaceRoutes(
     }
   };
 
-  // 1. 获取全量工作台状态
+  // 1. 获取全量工作台状态（纯本地极速返回，不阻塞等待远程 LLM 模型发现）
   mount('GET', '/api/state', async (_req, res) => {
     const data = await store.read();
     const defaultAiModel = aiRuntime?.agentDefaultModel?.currentSelection() ?? null;
-    const availableAiModels = await discoverAvailableModels(aiRuntime);
+    const availableAiModels = getCachedAvailableModels(aiRuntime);
     sendJson(res, 200, {
       categories: [...data.categories].sort((a, b) => a.order - b.order),
       projects: data.projects.filter((p) => !p.archivedAt).sort((a, b) => a.order - b.order),
       tasks: data.tasks.filter((t) => !t.deletedAt),
       reports: data.reports.filter((r) => !r.archivedAt),
       settings: data.settings ?? {},
+      defaultAiModel,
+      availableAiModels,
+    });
+  });
+
+  // 1.05 按需获取可用 AI 模型列表（仅在打开系统设置时请求，避免拖慢工作台首屏）
+  mount('GET', '/api/ai-models', async (_req, res) => {
+    const defaultAiModel = aiRuntime?.agentDefaultModel?.currentSelection() ?? null;
+    const availableAiModels = await discoverAvailableModels(aiRuntime);
+    sendJson(res, 200, {
       defaultAiModel,
       availableAiModels,
     });

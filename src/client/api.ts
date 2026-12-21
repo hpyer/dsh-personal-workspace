@@ -1,4 +1,5 @@
 import type {
+  DefaultAiModelInfo,
   DirectoryInspectResult,
   GeneratedReport,
   GitCommitsResponse,
@@ -33,6 +34,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   getState: () => request<WorkspaceState>('/state'),
+
+  getAiModels: () =>
+    request<{
+      defaultAiModel: DefaultAiModelInfo | null;
+      availableAiModels: DefaultAiModelInfo[];
+    }>('/ai-models'),
 
   createProject: (payload: { name: string; repoPath?: string }) =>
     request<{ project: Project }>('/projects', {

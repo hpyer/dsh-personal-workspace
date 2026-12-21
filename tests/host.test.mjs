@@ -785,6 +785,7 @@ test('/api/settings-save persists settings and customizes /api/report-optimize',
     assert.equal(saveRes.data.settings.aiModelMode, 'custom');
     assert.equal(saveRes.data.settings.gitDefaultOnlyMine, false);
 
+    // /api/state 不阻塞等待远程模型发现（未缓存时返回空数组，确保首屏毫秒级响应）
     const stateRes = await invokeRoute('/hpyer-personal-workspace/api/state');
     assert.equal(stateRes.statusCode, 200);
     assert.equal(stateRes.data.settings.userName, 'Hpyer');
@@ -792,7 +793,20 @@ test('/api/settings-save persists settings and customizes /api/report-optimize',
       provider: 'deepseek',
       model: 'deepseek-chat',
     });
-    assert.deepEqual(stateRes.data.availableAiModels, [
+    assert.deepEqual(stateRes.data.availableAiModels, []);
+
+    // /api/ai-models 按需并发发现可用模型，并写入内存缓存
+    const modelsRes = await invokeRoute('/hpyer-personal-workspace/api/ai-models');
+    assert.equal(modelsRes.statusCode, 200);
+    assert.deepEqual(modelsRes.data.availableAiModels, [
+      { provider: 'deepseek-official', model: 'deepseek-chat', label: 'DeepSeek Chat' },
+      { provider: 'local-vllm', model: 'hosted_vllm/deepseek', label: 'Local DeepSeek' },
+    ]);
+
+    // 命中缓存后 /api/state 可零开销附带模型列表
+    const cachedStateRes = await invokeRoute('/hpyer-personal-workspace/api/state');
+    assert.equal(cachedStateRes.statusCode, 200);
+    assert.deepEqual(cachedStateRes.data.availableAiModels, [
       { provider: 'deepseek-official', model: 'deepseek-chat', label: 'DeepSeek Chat' },
       { provider: 'local-vllm', model: 'hosted_vllm/deepseek', label: 'Local DeepSeek' },
     ]);

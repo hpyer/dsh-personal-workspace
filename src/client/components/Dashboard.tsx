@@ -45,6 +45,9 @@ const THEME_COLOR_STORAGE_KEY = 'hpw-theme-color';
 const SIDEBAR_TITLE_STORAGE_KEY = 'hpw-sidebar-title';
 const LAST_CATEGORY_STORAGE_KEY = 'hpw-last-category';
 
+// 模块级 SWR 内存快照：切出再切回工作台面板时 0ms 瞬时渲染，后台静默刷新最新状态
+let cachedWorkspaceState: WorkspaceState | null = null;
+
 const VALID_THEME_COLORS: readonly ThemeColor[] = [
   'indigo',
   'ocean',
@@ -107,13 +110,16 @@ function readStoredThemeMode(): ThemeMode {
 export const Dashboard: React.FC = () => {
   ensureStylesInjected();
 
-  const [data, setData] = useState<WorkspaceState>({
-    categories: [],
-    projects: [],
-    tasks: [],
-    reports: [],
-  });
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<WorkspaceState>(
+    () =>
+      cachedWorkspaceState ?? {
+        categories: [],
+        projects: [],
+        tasks: [],
+        reports: [],
+      },
+  );
+  const [loading, setLoading] = useState<boolean>(() => !cachedWorkspaceState);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
 
   // 主题模式与配色（默认跟随系统 / 极光靛蓝）
@@ -125,11 +131,17 @@ export const Dashboard: React.FC = () => {
       : true,
   );
 
-  // 选择与筛选状态
+  // 选择与筛选状态（有缓存快照时直接套用持久化默认展开设置，避免切换面板闪烁）
   const [selectedProjectId, setSelectedProjectId] = useState<string>('ALL');
-  const [showDoneProjects, setShowDoneProjects] = useState(false);
-  const [showTodayDone, setShowTodayDone] = useState(true);
-  const [showEarlierDone, setShowEarlierDone] = useState(false);
+  const [showDoneProjects, setShowDoneProjects] = useState<boolean>(
+    () => cachedWorkspaceState?.settings?.defaultShowDoneProjects ?? false,
+  );
+  const [showTodayDone, setShowTodayDone] = useState<boolean>(
+    () => cachedWorkspaceState?.settings?.defaultShowTodayDone ?? true,
+  );
+  const [showEarlierDone, setShowEarlierDone] = useState<boolean>(
+    () => cachedWorkspaceState?.settings?.defaultShowEarlierDone ?? false,
+  );
   const [archiveFilter, setArchiveFilter] = useState<'all' | 'day' | 'week' | 'higher'>('all');
 
   // 快速录入状态
@@ -219,7 +231,17 @@ export const Dashboard: React.FC = () => {
     try {
       if (!silent) setLoading(true);
       const next = await api.getState();
-      setData(next);
+      setData((prev) => {
+        const merged: WorkspaceState = {
+          ...next,
+          availableAiModels:
+            next.availableAiModels && next.availableAiModels.length > 0
+              ? next.availableAiModels
+              : prev.availableAiModels,
+        };
+        cachedWorkspaceState = merged;
+        return merged;
+      });
       syncSidebarTitleStorage(next.settings?.sidebarTitle);
       if (!settingsAppliedRef.current) {
         settingsAppliedRef.current = true;
@@ -255,11 +277,37 @@ export const Dashboard: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    void loadState(false);
+    void loadState(Boolean(cachedWorkspaceState));
     const onFocus = () => void loadState(true);
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
   }, [loadState]);
+
+  // 打开系统设置弹窗时按需拉取可用 AI 模型列表，不阻塞工作台首屏渲染
+  useEffect(() => {
+    if (!settingsOpen) return;
+    let cancelled = false;
+    void api
+      .getAiModels()
+      .then((res) => {
+        if (cancelled) return;
+        setData((prev) => {
+          const merged: WorkspaceState = {
+            ...prev,
+            defaultAiModel: res.defaultAiModel,
+            availableAiModels: res.availableAiModels,
+          };
+          cachedWorkspaceState = merged;
+          return merged;
+        });
+      })
+      .catch(() => {
+        // ignore
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [settingsOpen]);
 
   useEffect(() => {
     const mql = window.matchMedia('(prefers-color-scheme: dark)');
