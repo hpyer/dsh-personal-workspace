@@ -8,7 +8,7 @@ import type {
   ThemeMode,
   WorkspaceSettings,
 } from '../types';
-import { CAT_PALETTE, PERIOD_LABELS } from '../utils';
+import { PERIOD_LABELS, pickRandomCategoryColor } from '../utils';
 import { ColorPickerTrigger } from './ColorPickerPopover';
 import { HpwSelect, type SelectOption } from './HpwSelect';
 
@@ -96,7 +96,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     categories.map((c) => ({ ...c })),
   );
   const [newCatName, setNewCatName] = useState('');
-  const [newCatColor, setNewCatColor] = useState(CAT_PALETTE[0]);
+  const [newCatColor, setNewCatColor] = useState(() =>
+    pickRandomCategoryColor(categories.map((c) => c.color)),
+  );
 
   useEffect(() => {
     setCatList(categories.map((c) => ({ ...c })));
@@ -133,6 +135,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       },
     ];
     setNewCatName('');
+    setNewCatColor(pickRandomCategoryColor(next.map((c) => c.color)));
     await persistCategories(next);
     onToast(`已新增分类「${trimmed}」`);
   };

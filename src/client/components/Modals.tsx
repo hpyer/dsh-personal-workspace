@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import type { TaskCategory } from '../types';
-import { CAT_PALETTE } from '../utils';
+import { pickRandomCategoryColor } from '../utils';
 import { ColorPickerTrigger } from './ColorPickerPopover';
 
 interface NewProjectModalProps {
@@ -168,7 +168,9 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
     categories.map((c) => ({ ...c })),
   );
   const [newName, setNewName] = useState('');
-  const [newColor, setNewColor] = useState(CAT_PALETTE[0]);
+  const [newColor, setNewColor] = useState(() =>
+    pickRandomCategoryColor(categories.map((c) => c.color)),
+  );
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -201,6 +203,7 @@ export const CategoryModal: React.FC<CategoryModalProps> = ({
       },
     ];
     setNewName('');
+    setNewColor(pickRandomCategoryColor(next.map((c) => c.color)));
     await persist(next);
     onToast(`已新增分类「${trimmed}」`);
   };
