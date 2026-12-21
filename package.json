@@ -2,6 +2,15 @@
   "name": "@hpyer/dsh-personal-workspace",
   "version": "1.1.0",
   "description": "Personal Workspace — 面向个人日常办公的 DSH 项目、任务与周期报告看板插件",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hpyer/dsh-personal-workspace.git"
+  },
+  "homepage": "https://github.com/hpyer/dsh-personal-workspace#readme",
+  "bugs": {
+    "url": "https://github.com/hpyer/dsh-personal-workspace/issues"
+  },
   "type": "module",
   "main": "./dist/host/index.js",
   "exports": {
