@@ -29,11 +29,45 @@
   - 导入的任务自动标记为已完成，完成时间取 commit 原始提交时间，并按 `projectId + sourceCommitHash` 幂等去重。
 - **低摩擦任务流与备注编辑**：快速录入支持自定义任务分类，每条任务支持行内展开编辑多行备注（`Cmd/Ctrl + Enter` 快速保存、`Esc` 取消、支持清空）。
 - **报告归档与逐级聚合（Roll-up）**：支持在线预览、编辑并保存日报/周报/月报/季报/半年报/年报快照；生成高周期报告时自动引用已归档下级报告并自动补充未归档任务。
-- **双端协同**：既可在 Web 侧边栏「我的工作台」操作，也可在对话中调用 `hpyer_pw_*` 系列模型工具：
-  - `hpyer_pw_list_projects` / `hpyer_pw_create_project`
-  - `hpyer_pw_add_task` / `hpyer_pw_complete_task`
-  - `hpyer_pw_generate_report`
+- **双端协同**：既可在 Web 侧边栏「我的工作台」操作，也可在对话（Web / CLI）中直接调用 `hpyer_pw_*` 系列模型工具（详见 [模型工具使用说明](#模型工具使用说明)）。
 - **安全本地存储**：默认存储于 `~/.dsh-personal-workspace/workspace.json`，采用原子落盘（`fsync` + `rename`）、内存串行写队列、`.bak` 与最近 30 天按天快照备份（目录 `0o700`、文件 `0o600`）。
+
+---
+
+## 模型工具使用说明
+
+插件会自动向 DSH 注册 5 个 `hpyer_pw_*` 模型工具。**无论在 Web 对话还是纯 CLI 模式下均可直接使用**，且与侧边栏看板实时共享同一份本地数据（`workspace.json`）。通常你无需手动拼写参数，直接用自然语言向模型下达指令即可自动调用。
+
+### 工具一览
+
+| 工具名 | 用途 | 参数 | 说明 |
+| --- | --- | --- | --- |
+| `hpyer_pw_list_projects` | 查看项目列表与任务统计 | `status?`: `'active' \| 'paused' \| 'done'`<br>`includeTasks?`: `boolean` | 默认返回各项目的待办/已完成计数；设置 `includeTasks: true` 时一并返回未完成待办明细及 `taskId`。 |
+| `hpyer_pw_create_project` | 创建新项目 | `name` *(必填)*: `string`<br>`repoPath?`: `string` | 创建后默认状态为 `active`，可选绑定本地 Git 仓库路径。 |
+| `hpyer_pw_add_task` | 在指定项目下添加待办任务 | `projectId` *(必填)*: `string`<br>`title` *(必填)*: `string`<br>`category?`: `string`<br>`note?`: `string` | `projectId` 可由模型先查列表获取；`category` 支持自定义分类名（如 `迭代开发`、`文档编写`、`需求调研`、`日常运维`）。 |
+| `hpyer_pw_complete_task` | 标记任务为已完成 | `taskId` *(必填)*: `string` | 自动写入完成时间戳（`completedAt`），计入对应周期报告。 |
+| `hpyer_pw_generate_report` | 生成 Markdown 周期报告 | `period?`: `'day' \| 'week' \| 'month' \| 'quarter' \| 'half_year' \| 'year'`（默认 `day`）<br>`saveArchive?`: `boolean` | 统计「周期起始 00:00 → 当前时刻」；高周期自动聚合同期已归档下级报告并补齐未归档任务；设置 `saveArchive: true` 可同步保存/更新到报告库。 |
+
+### 常见对话示例
+
+- **查询项目与待办**
+  > 「帮我看看工作台里进行中的项目和还没做完的任务。」
+  > *(模型会调用 `hpyer_pw_list_projects({ status: "active", includeTasks: true })`)*
+
+- **快速建项 / 记任务**
+  > 「在工作台新建一个叫「支付网关重构」的项目，绑定仓库 `/Users/me/code/pay-gateway`，然后加一条『迭代开发』任务：完成回调验签改造，备注需要兼容旧版签名。」
+  > *(模型会依次调用 `hpyer_pw_create_project` 与 `hpyer_pw_add_task`)*
+
+- **完成任务打卡**
+  > 「把「回调验签改造」那条任务标为已完成。」
+  > *(模型会先查待办拿到 `taskId`，再调用 `hpyer_pw_complete_task`)*
+
+- **生成并归档日报 / 周报**
+  > 「帮我生成今天的日报并归档。」
+  > 「汇总一下本周工作周报，先预览一下不要归档。」
+  > *(模型会调用 `hpyer_pw_generate_report({ period: "day", saveArchive: true })` 或 `{ period: "week", saveArchive: false }`)*
+
+> **提示**：如果需要每天下班自动生成日报，可直接结合 DSH 内置的定时任务（`schedule`）让模型定时调用 `hpyer_pw_generate_report` 并开启 `saveArchive: true`，无需额外脚本。
 
 ---
 
