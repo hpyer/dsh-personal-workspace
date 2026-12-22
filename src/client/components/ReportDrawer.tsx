@@ -1,11 +1,23 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
-import type { GeneratedReport, ReportPeriod, ReportRecord } from '../types';
-import { PERIOD_LABELS } from '../utils';
+import type {
+  AiOptimizeStyle,
+  GeneratedReport,
+  ReportPeriod,
+  ReportRecord,
+  WorkspaceSettings,
+} from '../types';
+import {
+  AI_STYLE_LABELS,
+  AI_STYLE_OPTIONS,
+  PERIOD_LABELS,
+  resolvePeriodAiStyle,
+} from '../utils';
 
 interface ReportDrawerProps {
   open: boolean;
   period: ReportPeriod;
+  settings?: WorkspaceSettings;
   viewingRecord: ReportRecord | null;
   generated: GeneratedReport | null;
   existingSamePeriod: boolean;
@@ -21,6 +33,7 @@ interface PendingOptimize {
   original: string;
   optimized: string;
   model: string;
+  style: AiOptimizeStyle;
 }
 
 interface DiffLine {
@@ -140,9 +153,205 @@ function renderMarkdownBlocks(md: string): React.ReactNode {
   return <div className="hpw-md-preview">{nodes}</div>;
 }
 
+interface AiStyleSplitButtonProps {
+  label: string;
+  loadingLabel?: string;
+  loading?: boolean;
+  disabled?: boolean;
+  selectedStyle: AiOptimizeStyle;
+  defaultStyle: AiOptimizeStyle;
+  mainTip: string;
+  menuTitle: string;
+  onMainClick: () => void;
+  onSelectStyle: (style: AiOptimizeStyle) => void;
+}
+
+const AiStyleSplitButton: React.FC<AiStyleSplitButtonProps> = ({
+  label,
+  loadingLabel = '✨ 优化中...',
+  loading = false,
+  disabled = false,
+  selectedStyle,
+  defaultStyle,
+  mainTip,
+  menuTitle,
+  onMainClick,
+  onSelectStyle,
+}) => {
+  const [open, setOpen] = useState(false);
+  const [positioned, setPositioned] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (disabled || loading) setOpen(false);
+  }, [disabled, loading]);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setPositioned(false);
+      return;
+    }
+    const wrap = wrapRef.current;
+    const menu = menuRef.current;
+    if (!wrap || !menu) return;
+
+    menu.style.animation = 'none';
+    menu.style.transform = 'none';
+    menu.style.top = '0px';
+    menu.style.left = '0px';
+
+    const rect = wrap.getBoundingClientRect();
+    const originRect = menu.getBoundingClientRect();
+    const cbLeft = originRect.left;
+    const cbTop = originRect.top;
+
+    let top = rect.bottom + 6;
+    if (top + originRect.height > window.innerHeight - 10) {
+      top = Math.max(10, rect.top - originRect.height - 6);
+    }
+    let left = rect.right - originRect.width;
+    if (left + originRect.width > window.innerWidth - 10) {
+      left = window.innerWidth - originRect.width - 10;
+    }
+    if (left < 10) left = 10;
+
+    const finalTop = top - cbTop;
+    const finalLeft = left - cbLeft;
+    menu.style.top = `${finalTop}px`;
+    menu.style.left = `${finalLeft}px`;
+    menu.style.animation = '';
+    menu.style.transform = '';
+    menu.style.visibility = 'visible';
+
+    setPos({ top: finalTop, left: finalLeft });
+    setPositioned(true);
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const handleDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (wrapRef.current?.contains(target) || menuRef.current?.contains(target)) {
+        return;
+      }
+      setOpen(false);
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        setOpen(false);
+      }
+    };
+    const handleScroll = (e: Event) => {
+      if (menuRef.current && e.target instanceof Node && menuRef.current.contains(e.target)) {
+        return;
+      }
+      setOpen(false);
+    };
+    document.addEventListener('mousedown', handleDown);
+    document.addEventListener('keydown', handleKey, true);
+    document.addEventListener('scroll', handleScroll, true);
+    return () => {
+      document.removeEventListener('mousedown', handleDown);
+      document.removeEventListener('keydown', handleKey, true);
+      document.removeEventListener('scroll', handleScroll, true);
+    };
+  }, [open]);
+
+  const isDisabled = disabled || loading;
+
+  return (
+    <>
+      <div
+        ref={wrapRef}
+        className={`hpw-split-btn is-accent ${open ? 'is-open' : ''} ${isDisabled ? 'is-disabled' : ''}`}
+      >
+        <button
+          type="button"
+          className="hpw-split-main"
+          disabled={isDisabled}
+          data-tip={mainTip}
+          onClick={() => {
+            setOpen(false);
+            onMainClick();
+          }}
+        >
+          {loading ? loadingLabel : label}
+        </button>
+        <span className="hpw-split-divider" aria-hidden="true" />
+        <button
+          type="button"
+          className="hpw-split-caret"
+          disabled={isDisabled}
+          aria-label="选择润色风格"
+          aria-expanded={open}
+          data-tip="选择其他风格临时生成（不影响全局设置）"
+          onClick={() => setOpen((v) => !v)}
+        >
+          <svg
+            width="12"
+            height="12"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <polyline points="6 9 12 15 18 9" />
+          </svg>
+        </button>
+      </div>
+
+      {open ? (
+        <div
+          ref={menuRef}
+          className="hpw-select-menu"
+          role="menu"
+          style={{
+            top: pos.top,
+            left: pos.left,
+            minWidth: 168,
+            visibility: positioned ? 'visible' : 'hidden',
+          }}
+        >
+          <div className="hpw-select-group-label" role="presentation">
+            {menuTitle}
+          </div>
+          {AI_STYLE_OPTIONS.map((opt) => {
+            const active = opt.value === selectedStyle;
+            const isDefault = opt.value === defaultStyle;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="menuitem"
+                className={`hpw-select-option ${active ? 'is-active' : ''}`}
+                onClick={() => {
+                  setOpen(false);
+                  onSelectStyle(opt.value);
+                }}
+              >
+                <span className="hpw-select-option-left">
+                  <span>{opt.label}</span>
+                  {isDefault ? <span className="hpw-split-default-tag">默认</span> : null}
+                </span>
+                <span>{active ? '✓' : ''}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+    </>
+  );
+};
+
 export const ReportDrawer: React.FC<ReportDrawerProps> = ({
   open,
   period,
+  settings,
   viewingRecord,
   generated,
   existingSamePeriod,
@@ -153,14 +362,20 @@ export const ReportDrawer: React.FC<ReportDrawerProps> = ({
   onDeleteArchive,
   onToast,
 }) => {
+  const defaultStyleForPeriod = resolvePeriodAiStyle(settings, period);
   const [mode, setMode] = useState<'preview' | 'edit'>('preview');
   const [draftMarkdown, setDraftMarkdown] = useState('');
   const [beforeOptimizeMarkdown, setBeforeOptimizeMarkdown] = useState<string | null>(null);
   const [pendingOptimize, setPendingOptimize] = useState<PendingOptimize | null>(null);
   const [compareView, setCompareView] = useState<'split' | 'diff'>('split');
+  const [selectedStyle, setSelectedStyle] = useState<AiOptimizeStyle>(defaultStyleForPeriod);
   const [optimizing, setOptimizing] = useState(false);
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setSelectedStyle(defaultStyleForPeriod);
+  }, [defaultStyleForPeriod, open]);
 
   const activeTitle = viewingRecord?.title ?? generated?.title ?? '工作报告';
   const activePeriodKey = viewingRecord?.periodKey ?? generated?.periodKey ?? '';
@@ -227,26 +442,32 @@ export const ReportDrawer: React.FC<ReportDrawerProps> = ({
     onToast(pendingOptimize ? '已复制优化后 Markdown 到剪贴板' : '已复制 Markdown 到剪贴板');
   };
 
-  const handleAiOptimize = async (sourceMarkdown?: string) => {
+  const handleAiOptimize = async (sourceMarkdown?: string, styleOverride?: AiOptimizeStyle) => {
     if (optimizing) return;
     const baseMarkdown = sourceMarkdown ?? draftMarkdown;
     if (!baseMarkdown.trim()) {
       onToast('当前报告内容为空，无法进行 AI 优化');
       return;
     }
+    const targetStyle = styleOverride ?? selectedStyle;
     setOptimizing(true);
     try {
       const res = await api.optimizeReport({
         period,
         title: activeTitle,
         markdown: baseMarkdown,
+        style: targetStyle,
       });
+      const usedStyle = res.style ?? targetStyle;
       setPendingOptimize({
         original: baseMarkdown,
         optimized: res.markdown,
         model: res.model,
+        style: usedStyle,
       });
-      onToast(`已生成 AI 优化结果（${res.model}），请对比后决定是否采纳`);
+      onToast(
+        `已按「${AI_STYLE_LABELS[usedStyle]}」生成 AI 优化结果（${res.model}），请对比后决定是否采纳`,
+      );
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'AI 优化失败');
     } finally {
@@ -372,15 +593,19 @@ export const ReportDrawer: React.FC<ReportDrawerProps> = ({
                 >
                   放弃
                 </button>
-                <button
-                  type="button"
-                  className="hpw-btn hpw-btn-sm"
-                  disabled={optimizing}
-                  data-tip="基于原稿重新生成一版 AI 优化结果"
-                  onClick={() => void handleAiOptimize(pendingOptimize.original)}
-                >
-                  {optimizing ? '✨ 优化中...' : '重新优化'}
-                </button>
+                <AiStyleSplitButton
+                  label="重新优化"
+                  loading={optimizing}
+                  selectedStyle={selectedStyle}
+                  defaultStyle={defaultStyleForPeriod}
+                  mainTip={`基于原稿按「${AI_STYLE_LABELS[selectedStyle]}」重新生成（右侧箭头可切换风格）`}
+                  menuTitle="按指定风格重新优化"
+                  onMainClick={() => void handleAiOptimize(pendingOptimize.original, selectedStyle)}
+                  onSelectStyle={(nextStyle) => {
+                    setSelectedStyle(nextStyle);
+                    void handleAiOptimize(pendingOptimize.original, nextStyle);
+                  }}
+                />
                 <button
                   type="button"
                   className="hpw-btn hpw-btn-sm hpw-btn-primary"
@@ -425,15 +650,20 @@ export const ReportDrawer: React.FC<ReportDrawerProps> = ({
                     ↩️ 还原原稿
                   </button>
                 ) : null}
-                <button
-                  type="button"
-                  className="hpw-btn hpw-btn-sm hpw-btn-accent-soft"
-                  disabled={optimizing || !draftMarkdown.trim()}
-                  data-tip="使用当前 DSH 模型合并零碎任务并提炼汇报正文"
-                  onClick={() => void handleAiOptimize()}
-                >
-                  {optimizing ? '✨ 优化中...' : '✨ AI 一键优化'}
-                </button>
+                <AiStyleSplitButton
+                  label="✨ AI 一键优化"
+                  loading={optimizing}
+                  disabled={!draftMarkdown.trim()}
+                  selectedStyle={selectedStyle}
+                  defaultStyle={defaultStyleForPeriod}
+                  mainTip={`按「${AI_STYLE_LABELS[selectedStyle]}」风格提炼汇报正文（右侧箭头可切换风格）`}
+                  menuTitle="按指定风格优化"
+                  onMainClick={() => void handleAiOptimize(undefined, selectedStyle)}
+                  onSelectStyle={(nextStyle) => {
+                    setSelectedStyle(nextStyle);
+                    void handleAiOptimize(undefined, nextStyle);
+                  }}
+                />
                 <button
                   type="button"
                   className="hpw-btn hpw-btn-sm"
@@ -472,7 +702,9 @@ export const ReportDrawer: React.FC<ReportDrawerProps> = ({
                 <div className="hpw-compare-col is-optimized">
                   <div className="hpw-compare-col-head">
                     <span>✨ AI 优化结果</span>
-                    <span className="hpw-compare-badge is-brand">{pendingOptimize.model}</span>
+                    <span className="hpw-compare-badge is-brand">
+                      {pendingOptimize.model} · {AI_STYLE_LABELS[pendingOptimize.style]}
+                    </span>
                   </div>
                   <div className="hpw-compare-col-body">
                     {renderMarkdownBlocks(pendingOptimize.optimized)}

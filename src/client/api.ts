@@ -1,4 +1,5 @@
 import type {
+  AiOptimizeStyle,
   DefaultAiModelInfo,
   DirectoryInspectResult,
   GeneratedReport,
@@ -158,11 +159,15 @@ export const api = {
     period: ReportPeriod;
     title: string;
     markdown: string;
+    style?: AiOptimizeStyle;
   }) =>
-    request<{ markdown: string; provider: string; model: string }>('/report-optimize', {
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+    request<{ markdown: string; provider: string; model: string; style?: AiOptimizeStyle }>(
+      '/report-optimize',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
 
   pickDirectory: () =>
     request<{ supported: boolean; cancelled?: boolean; path: string | null }>(

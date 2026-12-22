@@ -2325,6 +2325,7 @@ export const Dashboard: React.FC = () => {
       <ReportDrawer
         open={drawerOpen}
         period={drawerPeriod}
+        settings={data.settings}
         viewingRecord={viewingRecord}
         generated={generatedReport}
         existingSamePeriod={existingSamePeriod}

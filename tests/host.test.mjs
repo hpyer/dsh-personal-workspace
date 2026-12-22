@@ -797,6 +797,9 @@ test('/api/settings-save persists settings and customizes /api/report-optimize',
         aiCustomProvider: 'custom-provider',
         aiCustomModel: 'custom-model-v2',
         aiOptimizeStyle: 'concise',
+        aiPeriodStyles: {
+          month: 'executive',
+        },
         aiCustomPrompt: '每条控制在30字以内',
         defaultShowTaskNotes: false,
         gitDefaultOnlyMine: false,
@@ -805,6 +808,7 @@ test('/api/settings-save persists settings and customizes /api/report-optimize',
     assert.equal(saveRes.statusCode, 200);
     assert.equal(saveRes.data.settings.sidebarTitle, '效率台');
     assert.equal(saveRes.data.settings.aiModelMode, 'custom');
+    assert.deepEqual(saveRes.data.settings.aiPeriodStyles, { month: 'executive' });
     assert.equal(saveRes.data.settings.defaultShowTaskNotes, false);
     assert.equal(saveRes.data.settings.gitDefaultOnlyMine, false);
 
@@ -842,10 +846,32 @@ test('/api/settings-save persists settings and customizes /api/report-optimize',
     assert.equal(optRes.statusCode, 200);
     assert.equal(optRes.data.provider, 'custom-provider');
     assert.equal(optRes.data.model, 'custom-model-v2');
+    assert.equal(optRes.data.style, 'concise');
     assert.equal(capturedLlmOptions.provider, 'custom-provider');
     assert.equal(capturedLlmOptions.model, 'custom-model-v2');
     assert.match(capturedLlmOptions.system, /极致精简/);
     assert.match(capturedLlmOptions.system, /每条控制在30字以内/);
+
+    // 周期专属风格优先于全局默认风格
+    const monthOptRes = await invokeRoute('/hpyer-personal-workspace/api/report-optimize', {
+      period: 'month',
+      title: '工作月报',
+      markdown: '# 工作月报\n\n- [x] 完成设置界面\n',
+    });
+    assert.equal(monthOptRes.statusCode, 200);
+    assert.equal(monthOptRes.data.style, 'executive');
+    assert.match(capturedLlmOptions.system, /汇报导向/);
+
+    // 单次请求临时指定的 style 优先级最高，不影响已保存配置
+    const overrideOptRes = await invokeRoute('/hpyer-personal-workspace/api/report-optimize', {
+      period: 'month',
+      title: '工作月报',
+      markdown: '# 工作月报\n\n- [x] 完成设置界面\n',
+      style: 'detailed',
+    });
+    assert.equal(overrideOptRes.statusCode, 200);
+    assert.equal(overrideOptRes.data.style, 'detailed');
+    assert.match(capturedLlmOptions.system, /详实完整/);
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
   }

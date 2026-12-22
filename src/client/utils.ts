@@ -1,4 +1,4 @@
-import type { ReportPeriod } from './types';
+import type { AiOptimizeStyle, ReportPeriod, WorkspaceSettings } from './types';
 
 export const PERIOD_LABELS: Record<ReportPeriod, string> = {
   day: '日报',
@@ -8,6 +8,27 @@ export const PERIOD_LABELS: Record<ReportPeriod, string> = {
   half_year: '半年报',
   year: '年报',
 };
+
+export const AI_STYLE_LABELS: Record<AiOptimizeStyle, string> = {
+  balanced: '均衡清晰',
+  concise: '极致精简',
+  detailed: '详实完整',
+  executive: '汇报导向',
+};
+
+export const AI_STYLE_OPTIONS: Array<{ value: AiOptimizeStyle; label: string }> = [
+  { value: 'balanced', label: '均衡清晰' },
+  { value: 'concise', label: '极致精简' },
+  { value: 'detailed', label: '详实完整' },
+  { value: 'executive', label: '汇报导向' },
+];
+
+export function resolvePeriodAiStyle(
+  settings: WorkspaceSettings | undefined,
+  period: ReportPeriod,
+): AiOptimizeStyle {
+  return settings?.aiPeriodStyles?.[period] ?? settings?.aiOptimizeStyle ?? 'balanced';
+}
 
 export const CAT_PALETTE = [
   '#6366f1',

@@ -112,6 +112,7 @@ export interface WorkspaceSettings {
   aiCustomProvider?: string;
   aiCustomModel?: string;
   aiOptimizeStyle?: AiOptimizeStyle;
+  aiPeriodStyles?: Partial<Record<ReportPeriod, AiOptimizeStyle>>;
   aiCustomPrompt?: string;
   defaultReportPeriod?: ReportPeriod;
   gitDefaultOnlyMine?: boolean;

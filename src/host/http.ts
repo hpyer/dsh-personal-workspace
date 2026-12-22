@@ -36,6 +36,12 @@ const VALID_PERIODS: readonly ReportPeriod[] = [
   'half_year',
   'year',
 ];
+const VALID_AI_STYLES: readonly AiOptimizeStyle[] = [
+  'balanced',
+  'concise',
+  'detailed',
+  'executive',
+];
 
 export interface WebServerService {
   register(route: {
@@ -178,7 +184,6 @@ export function registerWorkspaceRoutes(
   mount('POST', '/api/settings-save', async (req, res) => {
     const body = await readJsonBody<{ settings?: WorkspaceSettings }>(req);
     const raw = body.settings && typeof body.settings === 'object' ? body.settings : {};
-    const validStyles: readonly AiOptimizeStyle[] = ['balanced', 'concise', 'detailed', 'executive'];
     const validThemeColors: readonly ThemeColor[] = [
       'indigo',
       'ocean',
@@ -187,6 +192,16 @@ export function registerWorkspaceRoutes(
       'rose',
       'violet',
     ];
+
+    const sanitizedPeriodStyles: Partial<Record<ReportPeriod, AiOptimizeStyle>> = {};
+    if (raw.aiPeriodStyles && typeof raw.aiPeriodStyles === 'object') {
+      for (const p of VALID_PERIODS) {
+        const s = raw.aiPeriodStyles[p];
+        if (s && VALID_AI_STYLES.includes(s)) {
+          sanitizedPeriodStyles[p] = s;
+        }
+      }
+    }
 
     const sanitized: WorkspaceSettings = {
       sidebarTitle: typeof raw.sidebarTitle === 'string' ? raw.sidebarTitle.trim().slice(0, 40) : undefined,
@@ -212,9 +227,11 @@ export function registerWorkspaceRoutes(
       aiCustomModel:
         typeof raw.aiCustomModel === 'string' ? raw.aiCustomModel.trim().slice(0, 120) : undefined,
       aiOptimizeStyle:
-        raw.aiOptimizeStyle && validStyles.includes(raw.aiOptimizeStyle)
+        raw.aiOptimizeStyle && VALID_AI_STYLES.includes(raw.aiOptimizeStyle)
           ? raw.aiOptimizeStyle
           : 'balanced',
+      aiPeriodStyles:
+        Object.keys(sanitizedPeriodStyles).length > 0 ? sanitizedPeriodStyles : undefined,
       aiCustomPrompt:
         typeof raw.aiCustomPrompt === 'string' ? raw.aiCustomPrompt.trim().slice(0, 500) : undefined,
       defaultReportPeriod:
@@ -626,6 +643,7 @@ export function registerWorkspaceRoutes(
       period?: ReportPeriod;
       title?: string;
       markdown?: string;
+      style?: AiOptimizeStyle;
     }>(req);
     const period: ReportPeriod = body.period && VALID_PERIODS.includes(body.period)
       ? body.period
@@ -647,6 +665,16 @@ export function registerWorkspaceRoutes(
       Boolean(settings.aiCustomProvider?.trim()) &&
       Boolean(settings.aiCustomModel?.trim());
 
+    const requestStyle =
+      body.style && VALID_AI_STYLES.includes(body.style) ? body.style : undefined;
+    const periodStyle =
+      settings.aiPeriodStyles?.[period] &&
+      VALID_AI_STYLES.includes(settings.aiPeriodStyles[period]!)
+        ? settings.aiPeriodStyles[period]
+        : undefined;
+    const effectiveStyle: AiOptimizeStyle =
+      requestStyle ?? periodStyle ?? settings.aiOptimizeStyle ?? 'balanced';
+
     const result = await optimizeReportWithLlm(aiRuntime, {
       period,
       title,
@@ -657,10 +685,10 @@ export function registerWorkspaceRoutes(
             model: settings.aiCustomModel,
           }
         : undefined,
-      style: settings.aiOptimizeStyle,
+      style: effectiveStyle,
       customPrompt: settings.aiCustomPrompt,
     });
-    sendJson(res, 200, result);
+    sendJson(res, 200, { ...result, style: effectiveStyle });
   });
 
   // 9. 调用系统原生目录选择对话框（macOS osascript）

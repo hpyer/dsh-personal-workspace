@@ -8,7 +8,7 @@ import type {
   ThemeMode,
   WorkspaceSettings,
 } from '../types';
-import { PERIOD_LABELS, pickRandomCategoryColor } from '../utils';
+import { AI_STYLE_OPTIONS, PERIOD_LABELS, pickRandomCategoryColor } from '../utils';
 import { ColorPickerTrigger } from './ColorPickerPopover';
 import { HpwSelect, type SelectOption } from './HpwSelect';
 
@@ -85,6 +85,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     aiCustomProvider: settings.aiCustomProvider ?? '',
     aiCustomModel: settings.aiCustomModel ?? '',
     aiOptimizeStyle: settings.aiOptimizeStyle ?? 'balanced',
+    aiPeriodStyles: settings.aiPeriodStyles ? { ...settings.aiPeriodStyles } : {},
     aiCustomPrompt: settings.aiCustomPrompt ?? '',
     defaultReportPeriod: settings.defaultReportPeriod ?? 'day',
     gitDefaultOnlyMine: settings.gitDefaultOnlyMine ?? true,
@@ -551,7 +552,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
               <div className="hpw-settings-two-col">
                 <div className="hpw-field">
-                  <label>润色风格</label>
+                  <label>全局默认润色风格</label>
                   <HpwSelect
                     value={draft.aiOptimizeStyle ?? 'balanced'}
                     options={STYLE_OPTIONS}
@@ -579,6 +580,42 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       }))
                     }
                   />
+                </div>
+              </div>
+
+              <div className="hpw-field">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <label>按周期自定义风格（可选）</label>
+                  <span className="hpw-settings-hint">未指定时自动跟随全局默认风格</span>
+                </div>
+                <div className="hpw-period-style-grid">
+                  {ALL_PERIODS.map((p) => {
+                    const customStyle = draft.aiPeriodStyles?.[p] ?? '';
+                    return (
+                      <div key={p} className="hpw-period-style-item">
+                        <span className="hpw-period-style-label">{PERIOD_LABELS[p]}</span>
+                        <HpwSelect
+                          value={customStyle}
+                          variant="compact"
+                          options={[
+                            { value: '', label: '跟随全局' },
+                            ...AI_STYLE_OPTIONS,
+                          ]}
+                          onChange={(val) =>
+                            setDraft((prev) => {
+                              const nextMap = { ...(prev.aiPeriodStyles ?? {}) };
+                              if (!val) {
+                                delete nextMap[p];
+                              } else {
+                                nextMap[p] = val as AiOptimizeStyle;
+                              }
+                              return { ...prev, aiPeriodStyles: nextMap };
+                            })
+                          }
+                        />
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
