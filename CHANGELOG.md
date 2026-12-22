@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-22
+
+### Added
+- **Editable Todo Start Time**: Todo tasks now support editing their start time (`createdAt`) inline via a `datetime-local` editor (with a "Set to Now" shortcut) and `POST /api/task-update` validation, keeping completion duration statistics accurate.
+- **Task Notes Expand/Collapse & Tooltip Preview**: Added a quick toggle button in the task header to expand or collapse inline task notes, showing full notes on hover via Tooltip when collapsed, plus a persistent `defaultShowTaskNotes` preference in System Settings.
+- **Per-Period AI Report Styles & Split-Button Override**: Added optional per-period style overrides (`aiPeriodStyles`) in System Settings (falling back to the global default style) and upgraded both "AI Optimize" and "Re-optimize" controls in the Report Drawer into split dropdown buttons for one-off style selection without altering global settings.
+- **Task Notes Context for AI Report Optimization**: `POST /api/report-optimize` now automatically gathers notes from covered tasks (`sourceTaskIds` or current period fallback) and provides them as bounded reference context to the LLM with style-aware prompt guidance, enriching `detailed` and `executive` reports while keeping raw drafts clean.
+
+### Fixed
+- **Long Directory Path Tooltip Alignment**: Reset tooltip coordinates/transforms before measurement, accounted for containing-block offsets and viewport clamping, and enabled `pre-line` + `overflow-wrap: anywhere` wrapping so long project directory paths display cleanly without misalignment.
+
+### Changed
+- **Documentation**: Added DSH Web UI / CLI plugin installation, update, and uninstall instructions to `README.md` and aligned the documented `engines.dsh` range (`>=0.1.7-0 <1.0.0`).
+
 ## [1.2.0] - 2026-12-21
 
 ### Added
