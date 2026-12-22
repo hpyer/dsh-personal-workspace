@@ -78,6 +78,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     defaultShowDoneProjects: settings.defaultShowDoneProjects ?? false,
     defaultShowTodayDone: settings.defaultShowTodayDone ?? true,
     defaultShowEarlierDone: settings.defaultShowEarlierDone ?? false,
+    defaultShowTaskNotes: settings.defaultShowTaskNotes ?? true,
     defaultTaskCategory: settings.defaultTaskCategory ?? '',
     showTaskDuration: settings.showTaskDuration ?? true,
     aiModelMode: settings.aiModelMode ?? 'system',
@@ -319,7 +320,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               <div className="hpw-settings-divider" />
 
               <div className="hpw-settings-group-title">默认展开</div>
-              <div className="hpw-settings-three-col">
+              <div className="hpw-settings-two-col">
                 <label className="hpw-settings-toggle-row">
                   <span className="hpw-settings-toggle-title">已完成项目</span>
                   <input
@@ -357,6 +358,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       setDraft((prev) => ({
                         ...prev,
                         defaultShowEarlierDone: e.target.checked,
+                      }))
+                    }
+                  />
+                </label>
+
+                <label className="hpw-settings-toggle-row">
+                  <span className="hpw-settings-toggle-title">任务备注</span>
+                  <input
+                    type="checkbox"
+                    checked={draft.defaultShowTaskNotes !== false}
+                    onChange={(e) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        defaultShowTaskNotes: e.target.checked,
                       }))
                     }
                   />

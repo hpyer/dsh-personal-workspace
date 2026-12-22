@@ -798,12 +798,14 @@ test('/api/settings-save persists settings and customizes /api/report-optimize',
         aiCustomModel: 'custom-model-v2',
         aiOptimizeStyle: 'concise',
         aiCustomPrompt: '每条控制在30字以内',
+        defaultShowTaskNotes: false,
         gitDefaultOnlyMine: false,
       },
     });
     assert.equal(saveRes.statusCode, 200);
     assert.equal(saveRes.data.settings.sidebarTitle, '效率台');
     assert.equal(saveRes.data.settings.aiModelMode, 'custom');
+    assert.equal(saveRes.data.settings.defaultShowTaskNotes, false);
     assert.equal(saveRes.data.settings.gitDefaultOnlyMine, false);
 
     // /api/state 不阻塞等待远程模型发现（未缓存时返回空数组，确保首屏毫秒级响应）

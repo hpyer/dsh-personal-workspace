@@ -201,6 +201,8 @@ export function registerWorkspaceRoutes(
         typeof raw.defaultShowTodayDone === 'boolean' ? raw.defaultShowTodayDone : undefined,
       defaultShowEarlierDone:
         typeof raw.defaultShowEarlierDone === 'boolean' ? raw.defaultShowEarlierDone : undefined,
+      defaultShowTaskNotes:
+        typeof raw.defaultShowTaskNotes === 'boolean' ? raw.defaultShowTaskNotes : undefined,
       defaultTaskCategory:
         typeof raw.defaultTaskCategory === 'string' ? raw.defaultTaskCategory.trim().slice(0, 40) : undefined,
       showTaskDuration: typeof raw.showTaskDuration === 'boolean' ? raw.showTaskDuration : undefined,

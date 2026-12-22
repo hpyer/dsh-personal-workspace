@@ -143,6 +143,9 @@ export const Dashboard: React.FC = () => {
   const [showEarlierDone, setShowEarlierDone] = useState<boolean>(
     () => cachedWorkspaceState?.settings?.defaultShowEarlierDone ?? false,
   );
+  const [showTaskNotes, setShowTaskNotes] = useState<boolean>(
+    () => cachedWorkspaceState?.settings?.defaultShowTaskNotes ?? true,
+  );
   const [archiveFilter, setArchiveFilter] = useState<'all' | 'day' | 'week' | 'higher'>('all');
 
   // 快速录入状态
@@ -263,6 +266,9 @@ export const Dashboard: React.FC = () => {
         }
         if (typeof s.defaultShowEarlierDone === 'boolean') {
           setShowEarlierDone(s.defaultShowEarlierDone);
+        }
+        if (typeof s.defaultShowTaskNotes === 'boolean') {
+          setShowTaskNotes(s.defaultShowTaskNotes);
         }
         if (s.defaultReportPeriod) {
           setDrawerPeriod(s.defaultReportPeriod);
@@ -1206,7 +1212,12 @@ export const Dashboard: React.FC = () => {
             </svg>
           </button>
           <div className="hpw-task-content">
-            <span className="hpw-task-title">{t.title}</span>
+            <span
+              className="hpw-task-title"
+              data-tip={!showTaskNotes && t.note ? `备注：\n${t.note}` : undefined}
+            >
+              {t.title}
+            </span>
             {t.category ? (
               <span
                 className="hpw-cat-badge"
@@ -1230,12 +1241,14 @@ export const Dashboard: React.FC = () => {
           </div>
           <div className="hpw-task-right">
             {t.done ? (
+              <span className="hpw-task-time" data-tip={timeTip}>
                 {timeStr}
               </span>
             ) : (
               <button
                 type="button"
                 className={`hpw-task-time is-editable ${isEditingTime ? 'is-editing' : ''}`}
+                data-tip={timeTip}
                 onClick={() => openTimeEditor(t)}
               >
                 {timeStr}
@@ -1244,7 +1257,13 @@ export const Dashboard: React.FC = () => {
             <button
               type="button"
               className={`hpw-task-note-btn ${t.note ? 'has-note' : ''}`}
-              data-tip={t.note ? '编辑备注说明' : '添加备注说明'}
+              data-tip={
+                t.note
+                  ? showTaskNotes
+                    ? '编辑备注说明'
+                    : `备注：\n${t.note}\n（点击编辑）`
+                  : '添加备注说明'
+              }
               onClick={() => openNoteEditor(t)}
             >
               📝
@@ -1378,7 +1397,7 @@ export const Dashboard: React.FC = () => {
               </div>
             </div>
           </div>
-        ) : t.note ? (
+        ) : showTaskNotes && t.note ? (
           <div
             className="hpw-task-note-preview"
             data-tip="点击编辑备注"
@@ -2007,6 +2026,19 @@ export const Dashboard: React.FC = () => {
               </div>
 
               <div className="hpw-panel-actions">
+                <button
+                  type="button"
+                  className={`hpw-note-toggle-btn ${showTaskNotes ? 'is-active' : ''}`}
+                  data-tip={
+                    showTaskNotes
+                      ? '点击收起任务备注（收起后悬停任务或 📝 查看）'
+                      : '点击展开任务备注'
+                  }
+                  onClick={() => setShowTaskNotes((v) => !v)}
+                >
+                  <span>📝</span>
+                  <span>{showTaskNotes ? '收起备注' : '展开备注'}</span>
+                </button>
                 {selectedProj ? (
                   <div className="hpw-repo-chip-group">
                     <button
@@ -2483,6 +2515,9 @@ export const Dashboard: React.FC = () => {
             }
             if (typeof saved.defaultShowEarlierDone === 'boolean') {
               setShowEarlierDone(saved.defaultShowEarlierDone);
+            }
+            if (typeof saved.defaultShowTaskNotes === 'boolean') {
+              setShowTaskNotes(saved.defaultShowTaskNotes);
             }
             if (saved.defaultReportPeriod) {
               setDrawerPeriod(saved.defaultReportPeriod);

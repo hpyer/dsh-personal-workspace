@@ -1029,6 +1029,34 @@ const CSS_TEXT = `
   background: var(--hpw-brand-soft);
   color: var(--hpw-brand-hover);
 }
+.hpw-note-toggle-btn {
+  height: 27px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--hpw-border-primary);
+  background: var(--hpw-bg-card);
+  color: var(--hpw-text-secondary);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.hpw-note-toggle-btn:hover {
+  border-color: var(--hpw-border-strong);
+  background: var(--hpw-bg-card-hover);
+  color: var(--hpw-text-primary);
+}
+.hpw-note-toggle-btn.is-active {
+  border-color: rgba(99, 102, 241, 0.36);
+  background: var(--hpw-brand-soft);
+  color: var(--hpw-brand-hover);
+  font-weight: 600;
+}
 .hpw-task-note-preview {
   margin: -2px 0 2px 28px;
   padding: 5px 9px;

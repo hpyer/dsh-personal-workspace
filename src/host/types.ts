@@ -65,6 +65,7 @@ export interface WorkspaceSettings {
   defaultShowDoneProjects?: boolean;
   defaultShowTodayDone?: boolean;
   defaultShowEarlierDone?: boolean;
+  defaultShowTaskNotes?: boolean;
   defaultTaskCategory?: string;
   showTaskDuration?: boolean;
   aiModelMode?: AiModelMode;
