@@ -3,12 +3,13 @@ import { promisify } from 'node:util';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { inspectLocalDirectory } from './directory.js';
 import { readRecentGitCommits } from './git.js';
-import { generateReport } from './report.js';
+import { generateReport, getStartOfPeriod } from './report.js';
 import {
   discoverAvailableModels,
   getCachedAvailableModels,
   optimizeReportWithLlm,
   type AiRuntimeHolder,
+  type TaskNoteContext,
 } from './reportOptimize.js';
 import type {
   AiOptimizeStyle,
@@ -644,6 +645,7 @@ export function registerWorkspaceRoutes(
       title?: string;
       markdown?: string;
       style?: AiOptimizeStyle;
+      sourceTaskIds?: string[];
     }>(req);
     const period: ReportPeriod = body.period && VALID_PERIODS.includes(body.period)
       ? body.period
@@ -675,6 +677,36 @@ export function registerWorkspaceRoutes(
     const effectiveStyle: AiOptimizeStyle =
       requestStyle ?? periodStyle ?? settings.aiOptimizeStyle ?? 'balanced';
 
+    const projectNameMap = new Map<string, string>();
+    for (const p of data.projects) {
+      projectNameMap.set(p.id, p.name);
+    }
+
+    const explicitIds = Array.isArray(body.sourceTaskIds)
+      ? new Set(body.sourceTaskIds.map((id) => String(id).trim()).filter(Boolean))
+      : null;
+
+    const now = new Date();
+    const rangeStartMs = getStartOfPeriod(period, now).getTime();
+    const rangeEndMs = now.getTime();
+
+    const matchedTasks = data.tasks.filter((t) => {
+      if (t.deletedAt || !t.note?.trim()) return false;
+      if (explicitIds && explicitIds.size > 0) {
+        return explicitIds.has(t.id);
+      }
+      if (!t.done || !t.completedAt) return false;
+      const ts = new Date(t.completedAt).getTime();
+      return ts >= rangeStartMs && ts <= rangeEndMs;
+    });
+
+    const taskNotes: TaskNoteContext[] = matchedTasks.map((t) => ({
+      projectName: t.projectName || projectNameMap.get(t.projectId) || '未分类项目',
+      title: t.title,
+      category: t.category,
+      note: t.note!,
+    }));
+
     const result = await optimizeReportWithLlm(aiRuntime, {
       period,
       title,
@@ -687,6 +719,7 @@ export function registerWorkspaceRoutes(
         : undefined,
       style: effectiveStyle,
       customPrompt: settings.aiCustomPrompt,
+      taskNotes,
     });
     sendJson(res, 200, { ...result, style: effectiveStyle });
   });

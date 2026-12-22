@@ -863,15 +863,33 @@ test('/api/settings-save persists settings and customizes /api/report-optimize',
     assert.match(capturedLlmOptions.system, /汇报导向/);
 
     // 单次请求临时指定的 style 优先级最高，不影响已保存配置
+    const projRes = await invokeRoute('/hpyer-personal-workspace/api/projects', {
+      name: '核心网关',
+    });
+    const taskWithNote = (
+      await invokeRoute('/hpyer-personal-workspace/api/tasks', {
+        projectId: projRes.data.project.id,
+        title: '优化网关鉴权链路',
+        category: '迭代开发',
+        note: '引入本地 Token 缓存，P99 耗时从 48ms 降至 9ms',
+      })
+    ).data.task;
+    await invokeRoute('/hpyer-personal-workspace/api/task-complete', { id: taskWithNote.id });
+
     const overrideOptRes = await invokeRoute('/hpyer-personal-workspace/api/report-optimize', {
       period: 'month',
       title: '工作月报',
-      markdown: '# 工作月报\n\n- [x] 完成设置界面\n',
+      markdown: '# 工作月报\n\n- [x] 优化网关鉴权链路\n',
       style: 'detailed',
+      sourceTaskIds: [taskWithNote.id],
     });
     assert.equal(overrideOptRes.statusCode, 200);
     assert.equal(overrideOptRes.data.style, 'detailed');
     assert.match(capturedLlmOptions.system, /详实完整/);
+    assert.match(
+      capturedLlmOptions.messages[0].content[0].text,
+      /核心网关.*优化网关鉴权链路.*P99 耗时从 48ms 降至 9ms/,
+    );
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
   }

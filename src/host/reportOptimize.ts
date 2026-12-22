@@ -272,11 +272,57 @@ const PERIOD_STYLE_GUIDE: Record<ReportPeriod, string> = {
 };
 
 const OPTIMIZE_STYLE_PROMPTS: Record<AiOptimizeStyle, string> = {
-  balanced: '表达均衡清晰：兼顾业务进展与关键技术/执行细节，条理分明。',
-  concise: '极致精简：每条成果控制在 1 句话内，只保留核心结论与关键产出。',
-  detailed: '详实完整：保留必要的背景、推进过程、关键数据与遗留/下一步说明。',
-  executive: '汇报导向：突出业务价值、里程碑达成与风险/阻塞点，适合向管理层汇报。',
+  balanced:
+    '表达均衡清晰：兼顾业务进展与关键技术/执行细节，条理分明；如有任务补充备注，可提炼关键上下文做简明补充。',
+  concise:
+    '极致精简：每条成果控制在 1 句话内，只保留核心结论与关键产出；任务补充备注仅用于理解与合并同类项，不要展开冗长细节。',
+  detailed:
+    '详实完整：保留并充分吸收任务补充备注中的背景、推进过程、关键数据、技术方案与遗留/下一步说明，使每条成果内容充实有据。',
+  executive:
+    '汇报导向：突出业务价值、关键结果/指标、里程碑达成与风险/阻塞点，优先从任务补充备注中提炼管理层关注的影响面与结论。',
 };
+
+const MAX_SINGLE_NOTE_CHARS = 300;
+const MAX_TOTAL_NOTES_CHARS = 6_000;
+
+export interface TaskNoteContext {
+  projectName: string;
+  title: string;
+  category?: string;
+  note: string;
+}
+
+function formatTaskNoteContextLines(taskNotes?: TaskNoteContext[]): string[] {
+  if (!Array.isArray(taskNotes) || taskNotes.length === 0) return [];
+  const lines: string[] = [];
+  let totalChars = 0;
+
+  for (const item of taskNotes) {
+    const rawNote = item.note.replace(/\r\n/g, '\n').trim();
+    if (!rawNote) continue;
+    const compactNote = rawNote
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean)
+      .join('；');
+    if (!compactNote) continue;
+
+    const clipped =
+      compactNote.length > MAX_SINGLE_NOTE_CHARS
+        ? `${compactNote.slice(0, MAX_SINGLE_NOTE_CHARS)}…`
+        : compactNote;
+    const catPart = item.category ? `[${item.category}]` : '';
+    const line = `- [${item.projectName}]${catPart} ${item.title}：${clipped}`;
+
+    if (totalChars + line.length > MAX_TOTAL_NOTES_CHARS) {
+      break;
+    }
+    lines.push(line);
+    totalChars += line.length;
+  }
+
+  return lines;
+}
 
 function stripOuterMarkdownFence(text: string): string {
   const trimmed = text.trim();
@@ -293,6 +339,7 @@ export async function optimizeReportWithLlm(
     overrideModel?: { provider?: string; model?: string };
     style?: AiOptimizeStyle;
     customPrompt?: string;
+    taskNotes?: TaskNoteContext[];
   },
 ): Promise<{ markdown: string; provider: string; model: string }> {
   const llm = holder?.llm;
@@ -325,7 +372,7 @@ export async function optimizeReportWithLlm(
     '你是一个专业的个人工作报告提炼助手。你的任务是将用户基于原始任务与阶段记录生成的 Markdown 工作报告，整理润色为适合向上级汇报或自我复盘的高质量工作报告。',
     '',
     '请严格遵守以下规则：',
-    '1. 事实严谨：严禁编造原文中不存在的项目、任务、数据或成果。',
+    '1. 事实严谨：严禁编造原文与任务补充备注中不存在的项目、任务、数据或成果。',
     '2. 合并降噪：将同一项目下零碎、重复或细粒度的任务（如多次同类修复、样式微调、杂项提交）合并归纳为精炼的成果条目，去除流水账感。',
     '3. 保留结构标识：保留原文的一级标题（# ...）和统计范围引用行（> ...，如有），正文使用简洁的二级/三级标题（## / ###）与无序列表（- ）。',
     '4. 禁止输出多余解释：直接输出优化后的完整 Markdown 正文，不要在前后添加寒暄或代码块围栏（```）。',
@@ -337,14 +384,23 @@ export async function optimizeReportWithLlm(
   }
   const systemPrompt = systemLines.join('\n');
 
-  const userPrompt = [
+  const noteLines = formatTaskNoteContextLines(input.taskNotes);
+  const userPromptParts = [
     `报告标题：${input.title}`,
     `报告周期：${input.period}`,
     '',
     '以下为原始报告 Markdown 内容，请进行合并提炼与润色优化：',
     '',
     rawMarkdown,
-  ].join('\n');
+  ];
+  if (noteLines.length > 0) {
+    userPromptParts.push(
+      '',
+      '以下为本次报告涉及任务的补充备注（均属真实工作记录，请按当前润色风格酌情融入，切勿编造未提及内容）：',
+      ...noteLines,
+    );
+  }
+  const userPrompt = userPromptParts.join('\n');
 
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), OPTIMIZE_TIMEOUT_MS);

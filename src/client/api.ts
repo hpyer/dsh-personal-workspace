@@ -160,6 +160,7 @@ export const api = {
     title: string;
     markdown: string;
     style?: AiOptimizeStyle;
+    sourceTaskIds?: string[];
   }) =>
     request<{ markdown: string; provider: string; model: string; style?: AiOptimizeStyle }>(
       '/report-optimize',

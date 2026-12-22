@@ -450,6 +450,8 @@ export const ReportDrawer: React.FC<ReportDrawerProps> = ({
       return;
     }
     const targetStyle = styleOverride ?? selectedStyle;
+    const sourceTaskIds =
+      viewingRecord?.sourceTaskIds ?? generated?.allCoveredTaskIds ?? [];
     setOptimizing(true);
     try {
       const res = await api.optimizeReport({
@@ -457,6 +459,7 @@ export const ReportDrawer: React.FC<ReportDrawerProps> = ({
         title: activeTitle,
         markdown: baseMarkdown,
         style: targetStyle,
+        sourceTaskIds: sourceTaskIds.length > 0 ? sourceTaskIds : undefined,
       });
       const usedStyle = res.style ?? targetStyle;
       setPendingOptimize({
