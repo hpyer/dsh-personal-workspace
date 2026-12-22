@@ -14,6 +14,46 @@
 
 ---
 
+## 插件安装
+
+### 环境要求
+- **Node.js**：`>= 22`
+- **DeepSeek Harness (DSH)**：`>= 0.1.7-0 < 1.0.0`（支持插件管理与侧边栏菜单的 `0.1.7+` / `0.2.x` / `0.3.x` 版本）
+
+### 方式一：通过 DSH Web UI / 桌面端安装（推荐）
+
+1. 打开 DeepSeek Harness（Web UI 或桌面端）。
+2. 进入左侧边栏 **插件（Plugins）** 管理页，点击 **添加 / 安装插件**。
+3. 输入 npm 包名并确认安装：
+   ```text
+   @hpyer/dsh-personal-workspace
+   ```
+4. 安装完成并启用后（如提示请重启/刷新页面），即可在左侧边栏看到 **我的工作台** 入口。
+
+### 方式二：通过 DSH CLI 安装
+
+```bash
+# 1. 从 npm 安装到 Web Profile（推荐）
+dsh plugin --profile web add @hpyer/dsh-personal-workspace
+
+# 2. 本地源码开发调试（请先在插件根目录执行 pnpm install && pnpm build）
+dsh plugin --profile web add link:/path/to/dsh-personal-workspace
+```
+
+安装完成后重启 `dsh web`（或桌面端）即可生效。
+
+### 更新与卸载
+
+```bash
+# 更新到最新版本
+dsh plugin --profile web add @hpyer/dsh-personal-workspace@latest
+
+# 卸载插件（不会删除 ~/.dsh-personal-workspace/workspace.json 中的个人数据）
+dsh plugin --profile web remove @hpyer/dsh-personal-workspace
+```
+
+---
+
 ## 核心能力
 
 - **Bento 个人指挥台**：今日完成进度环形图、近 7 日产出趋势、本周分类分布、报告归档库一屏总览，默认跟随系统深浅色（支持跟随系统 / 浅色 / 深色三选一记忆）。
@@ -76,7 +116,7 @@
 以下为使用与二次开发本插件时需要注意的隐性默认行为与架构约束：
 
 ### 1. 环境兼容与目录选择限制
-- **Node.js 与 DSH 版本**：要求 `Node.js >= 22`；`package.json` 的 `engines.dsh` 声明为 `>=0.2.0-0 <1.0.0 || ^0.2.1-0 || ^0.3.0-0`，兼容支持侧边栏菜单（`sidebar.panellist`）的 DSH `0.2.x` 与 `0.3.x`（含 prerelease 版本）。
+- **Node.js 与 DSH 版本**：要求 `Node.js >= 22`；`package.json` 的 `engines.dsh` 声明为 `>=0.1.7-0 <1.0.0`，兼容支持插件管理与侧边栏菜单（`sidebar.panellist`）的 DSH `0.1.7+`、`0.2.x` 与 `0.3.x`（含 prerelease 版本）。
 - **原生目录选择器平台限制**：「📂 从目录新建」与「📂 选择目录」在 macOS 上通过 `osascript` 调用系统原生目录选择弹窗；非 macOS 平台返回 `supported: false`，需在输入框中手动填写仓库路径。
 - **拖放目录路径限制**：受浏览器、Electron 32+ 及 macOS `WKWebView` 安全沙箱限制，外部拖放文件夹通常**不暴露本机绝对路径**。因此拖放可自动读取目录名与 `README` 标题，但无法自动填入 Git 仓库路径；如需自动识别并绑定 Git 仓库，请直接使用「📂 从目录新建」或在弹窗内点击「📂 选择目录」。
 
