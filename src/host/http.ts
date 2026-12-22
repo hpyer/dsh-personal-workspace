@@ -418,13 +418,14 @@ export function registerWorkspaceRoutes(
     sendJson(res, 201, { task: result });
   });
 
-  // 6.1 更新任务（支持编辑备注、标题、分类）
+  // 6.1 更新任务（支持编辑备注、标题、分类、开始时间）
   mount('POST', '/api/task-update', async (req, res) => {
     const body = await readJsonBody<{
       id?: string;
       title?: string;
       note?: string;
       category?: string;
+      createdAt?: string;
     }>(req);
     const id = String(body.id ?? '').trim();
     if (!id) throw new HttpError(400, 'Missing task id');
@@ -444,6 +445,15 @@ export function registerWorkspaceRoutes(
       if (body.category !== undefined) {
         const trimmedCat = String(body.category).trim();
         task.category = trimmedCat || undefined;
+      }
+      if (body.createdAt !== undefined) {
+        const rawCreatedAt = String(body.createdAt).trim();
+        if (!rawCreatedAt) throw new HttpError(400, '开始时间不能为空');
+        const parsed = new Date(rawCreatedAt);
+        if (Number.isNaN(parsed.getTime())) {
+          throw new HttpError(400, '开始时间格式无效');
+        }
+        task.createdAt = parsed.toISOString();
       }
       return task;
     });

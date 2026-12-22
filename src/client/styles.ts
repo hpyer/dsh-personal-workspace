@@ -676,6 +676,21 @@ const CSS_TEXT = `
 .hpw-proj-tag { font-size: 10.5px; padding: 2px 7px; border-radius: 999px; background: var(--hpw-bg-primary); border: 1px solid var(--hpw-border-primary); color: var(--hpw-text-secondary); white-space: nowrap; }
 .hpw-task-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .hpw-task-time { font-size: 11px; color: var(--hpw-text-tertiary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hpw-task-time.is-editable {
+  border: 1px solid transparent;
+  background: transparent;
+  padding: 2px 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.hpw-task-time.is-editable:hover,
+.hpw-task-time.is-editable.is-editing {
+  background: var(--hpw-brand-soft);
+  border-color: rgba(99, 102, 241, 0.32);
+  color: var(--hpw-brand-hover);
+}
 
 .hpw-task-delete {
   opacity: 0; width: 22px; height: 22px; border-radius: 6px; border: none; background: transparent;
@@ -1066,6 +1081,52 @@ const CSS_TEXT = `
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+.hpw-task-time-editor {
+  margin: 4px 0 4px 28px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--hpw-brand-primary);
+  background: var(--hpw-bg-primary);
+  box-shadow: 0 0 0 2px var(--hpw-brand-soft);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  animation: hpwFadeIn 0.12s ease;
+}
+.hpw-task-time-editor-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.hpw-task-time-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--hpw-text-secondary);
+  white-space: nowrap;
+}
+.hpw-task-time-input {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--hpw-border-primary);
+  background: var(--hpw-bg-secondary);
+  color: var(--hpw-text-primary);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  outline: none;
+}
+.hpw-task-time-input:focus {
+  border-color: var(--hpw-brand-primary);
+  box-shadow: 0 0 0 2px var(--hpw-brand-soft);
+}
+.hpw-task-time-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* Git 提交导入确认弹窗 */

@@ -86,6 +86,12 @@ export function formatFullDateTime(dateOrIso: Date | string): string {
   return `${formatYMD(d)} ${formatHHMM(d)}`;
 }
 
+export function formatDateTimeLocal(dateOrIso: Date | string): string {
+  const d = typeof dateOrIso === 'string' ? new Date(dateOrIso) : dateOrIso;
+  if (Number.isNaN(d.getTime())) return '';
+  return `${formatYMD(d)}T${formatHHMM(d)}`;
+}
+
 /**
  * 计算任务耗时（毫秒）。
  * 对于未完成任务、Git 批量导入任务（sourceCommitHash 存在）或创建时间与完成时间一致的任务，返回 null 以在耗时统计中忽略。

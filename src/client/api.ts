@@ -96,7 +96,7 @@ export const api = {
 
   updateTask: (
     id: string,
-    payload: { title?: string; note?: string; category?: string },
+    payload: { title?: string; note?: string; category?: string; createdAt?: string },
   ) =>
     request<{ task: Task }>('/task-update', {
       method: 'POST',

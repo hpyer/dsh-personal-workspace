@@ -16,6 +16,7 @@ import type {
 } from '../types';
 import {
   copyTextToClipboard,
+  formatDateTimeLocal,
   formatDuration,
   formatFullDateTime,
   formatHHMM,
@@ -178,6 +179,10 @@ export const Dashboard: React.FC = () => {
   const [noteDraft, setNoteDraft] = useState('');
   const [savingNote, setSavingNote] = useState(false);
   const noteTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const [editingTimeTaskId, setEditingTimeTaskId] = useState<string | null>(null);
+  const [timeDraft, setTimeDraft] = useState('');
+  const [savingTime, setSavingTime] = useState(false);
+  const timeInputRef = useRef<HTMLInputElement | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerPeriod, setDrawerPeriod] = useState<ReportPeriod>('day');
   const [viewingRecord, setViewingRecord] = useState<ReportRecord | null>(null);
@@ -788,6 +793,7 @@ export const Dashboard: React.FC = () => {
   }, []);
 
   const openNoteEditor = useCallback((task: Task) => {
+    setEditingTimeTaskId(null);
     setEditingNoteTaskId((prev) => {
       if (prev === task.id) return null;
       setNoteDraft(task.note ?? '');
@@ -797,6 +803,52 @@ export const Dashboard: React.FC = () => {
       return task.id;
     });
   }, []);
+
+  const openTimeEditor = useCallback((task: Task) => {
+    if (task.done) return;
+    setEditingNoteTaskId(null);
+    setEditingTimeTaskId((prev) => {
+      if (prev === task.id) return null;
+      setTimeDraft(formatDateTimeLocal(task.createdAt));
+      window.setTimeout(() => {
+        timeInputRef.current?.focus();
+      }, 0);
+      return task.id;
+    });
+  }, []);
+
+  const handleSaveTaskStartTime = useCallback(
+    async (task: Task) => {
+      if (savingTime) return;
+      const trimmed = timeDraft.trim();
+      if (!trimmed) {
+        showToast('请选择有效的开始时间');
+        return;
+      }
+      const parsed = new Date(trimmed);
+      if (Number.isNaN(parsed.getTime())) {
+        showToast('开始时间格式无效');
+        return;
+      }
+      setSavingTime(true);
+      try {
+        const { task: updated } = await api.updateTask(task.id, {
+          createdAt: parsed.toISOString(),
+        });
+        setData((prev) => ({
+          ...prev,
+          tasks: prev.tasks.map((t) => (t.id === updated.id ? updated : t)),
+        }));
+        setEditingTimeTaskId(null);
+        showToast(`已修改开始时间为 ${formatFullDateTime(updated.createdAt)}`);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : '修改开始时间失败');
+      } finally {
+        setSavingTime(false);
+      }
+    },
+    [savingTime, showToast, timeDraft],
+  );
 
   const handleSaveTaskNote = useCallback(
     async (task: Task) => {
@@ -842,6 +894,9 @@ export const Dashboard: React.FC = () => {
   }, []);
 
   const handleToggleTask = async (task: Task) => {
+    if (editingTimeTaskId === task.id) {
+      setEditingTimeTaskId(null);
+    }
     if (!task.done) {
       setAnimCompletingId(task.id);
       window.setTimeout(async () => {
@@ -1109,10 +1164,10 @@ export const Dashboard: React.FC = () => {
       t.done && t.completedAt
         ? isGitImported
           ? `提交时间：${formatFullDateTime(t.completedAt)}（Git 导入，不计入耗时统计）`
-          : `创建：${formatFullDateTime(t.createdAt)} · 完成：${formatFullDateTime(t.completedAt)}${
+          : `开始：${formatFullDateTime(t.createdAt)} · 完成：${formatFullDateTime(t.completedAt)}${
               durationMs !== null ? ` · 耗时：${formatDuration(durationMs)}` : ''
             }`
-        : `创建时间：${formatFullDateTime(t.createdAt)}`;
+        : `开始时间：${formatFullDateTime(t.createdAt)}（点击修改）`;
     const catColor = getCategoryColor(t.category);
     const animClass = [
       animNewTaskId === t.id ? 'is-anim-task-enter' : '',
@@ -1124,6 +1179,7 @@ export const Dashboard: React.FC = () => {
       .join(' ');
 
     const isEditingNote = editingNoteTaskId === t.id;
+    const isEditingTime = !t.done && editingTimeTaskId === t.id;
 
     return (
       <div key={t.id} className="hpw-task-wrap">
@@ -1173,9 +1229,18 @@ export const Dashboard: React.FC = () => {
             ) : null}
           </div>
           <div className="hpw-task-right">
-            <span className="hpw-task-time" data-tip={timeTip}>
-              {timeStr}
-            </span>
+            {t.done ? (
+                {timeStr}
+              </span>
+            ) : (
+              <button
+                type="button"
+                className={`hpw-task-time is-editable ${isEditingTime ? 'is-editing' : ''}`}
+                onClick={() => openTimeEditor(t)}
+              >
+                {timeStr}
+              </button>
+            )}
             <button
               type="button"
               className={`hpw-task-note-btn ${t.note ? 'has-note' : ''}`}
@@ -1194,6 +1259,57 @@ export const Dashboard: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {isEditingTime ? (
+          <form
+            className="hpw-task-time-editor"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleSaveTaskStartTime(t);
+            }}
+          >
+            <div className="hpw-task-time-editor-left">
+              <span className="hpw-task-time-label">开始时间</span>
+              <input
+                ref={timeInputRef}
+                type="datetime-local"
+                className="hpw-task-time-input"
+                value={timeDraft}
+                onChange={(e) => setTimeDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setEditingTimeTaskId(null);
+                  }
+                }}
+              />
+              <button
+                type="button"
+                className="hpw-btn hpw-btn-sm hpw-btn-ghost"
+                disabled={savingTime}
+                onClick={() => setTimeDraft(formatDateTimeLocal(new Date()))}
+              >
+                设为现在
+              </button>
+            </div>
+            <div className="hpw-task-time-actions">
+              <button
+                type="button"
+                className="hpw-btn hpw-btn-sm hpw-btn-ghost"
+                disabled={savingTime}
+                onClick={() => setEditingTimeTaskId(null)}
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                className="hpw-btn hpw-btn-sm hpw-btn-primary"
+                disabled={savingTime || !timeDraft}
+              >
+                {savingTime ? '保存中...' : '保存'}
+              </button>
+            </div>
+          </form>
+        ) : null}
 
         {isEditingNote ? (
           <div className="hpw-task-note-editor">

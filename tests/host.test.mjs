@@ -550,6 +550,27 @@ test('HTTP routes support reading git commits, deduplicated batch import, and ed
     });
     assert.equal(cleared.data.task.note, undefined);
 
+    // 4.1 修改待办任务开始时间（校验合法 ISO 与非法格式拦截）
+    const todoTask = (
+      await invokeRoute('POST', '/hpyer-personal-workspace/api/tasks', {
+        projectId: proj.id,
+        title: '待办开始时间测试任务',
+      })
+    ).data.task;
+    const customStartIso = '2026-12-20T09:30:00.000Z';
+    const updatedStart = await invokeRoute('POST', '/hpyer-personal-workspace/api/task-update', {
+      id: todoTask.id,
+      createdAt: customStartIso,
+    });
+    assert.equal(updatedStart.statusCode, 200);
+    assert.equal(updatedStart.data.task.createdAt, customStartIso);
+
+    const invalidStart = await invokeRoute('POST', '/hpyer-personal-workspace/api/task-update', {
+      id: todoTask.id,
+      createdAt: 'not-a-valid-date',
+    });
+    assert.equal(invalidStart.statusCode, 400);
+
     // 5. 校验所有路由均为扁平静态路径且无任何前缀重叠，彻底杜绝 DSH 路由冲突
     const allPaths = routes.map((r) => r.path);
     assert.equal(allPaths.length, new Set(allPaths).size);
