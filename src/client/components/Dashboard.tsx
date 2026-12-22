@@ -336,19 +336,38 @@ export const Dashboard: React.FC = () => {
       if (!text) return;
       currentTarget = target;
       tipEl.textContent = text;
-      tipEl.classList.add('is-visible');
+
+      // 重置到 (0, 0) 并暂时关闭变换与过渡，避免上次停靠在视口边缘时挤压折行导致高度/位置错位
+      tipEl.style.transition = 'none';
+      tipEl.style.transform = 'none';
+      tipEl.style.top = '0px';
+      tipEl.style.left = '0px';
 
       const rect = target.getBoundingClientRect();
-      const tipRect = tipEl.getBoundingClientRect();
-      let top = rect.top - tipRect.height - 8;
+      const originRect = tipEl.getBoundingClientRect();
+      const cbLeft = originRect.left;
+      const cbTop = originRect.top;
+      const tipWidth = originRect.width;
+      const tipHeight = originRect.height;
+
+      let top = rect.top - tipHeight - 8;
       if (top < 8) top = rect.bottom + 8;
-      let left = rect.left + rect.width / 2 - tipRect.width / 2;
-      if (left < 8) left = 8;
-      if (left + tipRect.width > window.innerWidth - 8) {
-        left = window.innerWidth - tipRect.width - 8;
+      if (top + tipHeight > window.innerHeight - 8) {
+        top = Math.max(8, window.innerHeight - tipHeight - 8);
       }
-      tipEl.style.top = `${top}px`;
-      tipEl.style.left = `${left}px`;
+
+      let left = rect.left + rect.width / 2 - tipWidth / 2;
+      if (left < 8) left = 8;
+      if (left + tipWidth > window.innerWidth - 8) {
+        left = Math.max(8, window.innerWidth - tipWidth - 8);
+      }
+
+      tipEl.style.top = `${top - cbTop}px`;
+      tipEl.style.left = `${left - cbLeft}px`;
+      tipEl.style.transform = '';
+      void tipEl.offsetHeight;
+      tipEl.style.transition = '';
+      tipEl.classList.add('is-visible');
     };
 
     const onOver = (e: MouseEvent) => {
@@ -1879,7 +1898,7 @@ export const Dashboard: React.FC = () => {
                       className="hpw-repo-chip"
                       data-tip={
                         selectedProj.repoPath
-                          ? `当前绑定：${selectedProj.repoPath}（点击重新选择系统目录）`
+                          ? `当前绑定目录：\n${selectedProj.repoPath}\n点击重新选择系统目录`
                           : '点击调用系统目录选择器绑定 Git 仓库'
                       }
                       onClick={async () => {

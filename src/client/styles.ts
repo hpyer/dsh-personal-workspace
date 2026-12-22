@@ -1274,9 +1274,11 @@ const CSS_TEXT = `
 
 /* Tooltip & Toast */
 .hpw-tooltip {
-  position: fixed; z-index: 120; pointer-events: none; max-width: 280px; padding: 5px 9px; border-radius: 7px;
+  position: fixed; top: 0; left: 0; z-index: 120; pointer-events: none;
+  max-width: min(360px, calc(100vw - 16px)); padding: 6px 10px; border-radius: 7px;
   background: var(--hpw-tooltip-bg); color: var(--hpw-tooltip-text); border: 1px solid var(--hpw-tooltip-border);
-  font-size: 11.5px; font-weight: 500; line-height: 1.4; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+  font-size: 11.5px; font-weight: 500; line-height: 1.45; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.28);
+  white-space: pre-line; overflow-wrap: anywhere; word-break: break-word;
   opacity: 0; transform: translateY(3px) scale(0.97); transition: opacity 0.1s ease, transform 0.1s ease;
 }
 .hpw-tooltip.is-visible { opacity: 1; transform: translateY(0) scale(1); }
