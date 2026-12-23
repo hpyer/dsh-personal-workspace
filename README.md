@@ -76,16 +76,17 @@ dsh plugin --profile web remove @hpyer/dsh-personal-workspace
 
 ## 模型工具使用说明
 
-插件会自动向 DSH 注册 5 个 `hpyer_pw_*` 模型工具。**无论在 Web 对话还是纯 CLI 模式下均可直接使用**，且与侧边栏看板实时共享同一份本地数据（`workspace.json`）。通常你无需手动拼写参数，直接用自然语言向模型下达指令即可自动调用。
+插件会自动向 DSH 注册 6 个 `hpyer_pw_*` 模型工具。**无论在 Web 对话还是纯 CLI 模式下均可直接使用**，且与侧边栏看板实时共享同一份本地数据（`workspace.json`）。通常你无需手动拼写参数，直接用自然语言向模型下达指令即可自动调用。
 
 ### 工具一览
 
 | 工具名 | 用途 | 参数 | 说明 |
 | --- | --- | --- | --- |
-| `hpyer_pw_list_projects` | 查看项目列表与任务统计 | `status?`: `'active' \| 'paused' \| 'done'`<br>`includeTasks?`: `boolean` | 默认返回各项目的待办/已完成计数；设置 `includeTasks: true` 时一并返回未完成待办明细及 `taskId`。 |
+| `hpyer_pw_list_projects` | 查看项目列表与任务统计 | `status?`: `'active' \| 'paused' \| 'done'`<br>`includeTasks?`: `boolean`<br>`includeDoneTasks?`: `boolean` | 默认返回各项目的待办/已完成计数；设置 `includeTasks: true` 返回未完成待办明细，设置 `includeDoneTasks: true` 返回已完成任务明细（均含 `taskId` 与 `note`）。 |
 | `hpyer_pw_create_project` | 创建新项目 | `name` *(必填)*: `string`<br>`repoPath?`: `string` | 创建后默认状态为 `active`，可选绑定本地 Git 仓库路径。 |
-| `hpyer_pw_add_task` | 在指定项目下添加待办任务 | `projectId` *(必填)*: `string`<br>`title` *(必填)*: `string`<br>`category?`: `string`<br>`note?`: `string` | `projectId` 可由模型先查列表获取；`category` 支持自定义分类名（如 `迭代开发`、`文档编写`、`需求调研`、`日常运维`）。 |
-| `hpyer_pw_complete_task` | 标记任务为已完成 | `taskId` *(必填)*: `string` | 自动写入完成时间戳（`completedAt`），计入对应周期报告。 |
+| `hpyer_pw_add_task` | 在指定项目下添加待办任务 | `projectId` *(必填)*: `string`<br>`title` *(必填)*: `string`<br>`category?`: `string`<br>`note?`: `string` | `projectId` 可由模型先查列表获取；`category` 支持自定义分类名（如 `迭代开发`、`文档编写`、`需求调研`、`日常运维`）；`note` 支持多行备注。 |
+| `hpyer_pw_update_task` | 修改任务备注、标题或分类 | `taskId` *(必填)*: `string`<br>`title?`: `string`<br>`category?`: `string`<br>`note?`: `string`<br>`appendNote?`: `boolean` | 待办与已完成任务均支持修改；`note` 传空字符串 `""` 可清空备注，设置 `appendNote: true` 可在原备注后换行追加。 |
+| `hpyer_pw_complete_task` | 标记任务为已完成 | `taskId` *(必填)*: `string`<br>`note?`: `string`<br>`appendNote?`: `boolean` | 自动写入完成时间戳（`completedAt`），计入对应周期报告；可选在完成时同步设置、覆盖、追加或清空备注。 |
 | `hpyer_pw_generate_report` | 生成 Markdown 周期报告 | `period?`: `'day' \| 'week' \| 'month' \| 'quarter' \| 'half_year' \| 'year'`（默认 `day`）<br>`saveArchive?`: `boolean` | 统计「周期起始 00:00 → 当前时刻」；高周期自动聚合同期已归档下级报告并补齐未归档任务；设置 `saveArchive: true` 可同步保存/更新到报告库。 |
 
 ### 常见对话示例
@@ -98,9 +99,13 @@ dsh plugin --profile web remove @hpyer/dsh-personal-workspace
   > 「在工作台新建一个叫「支付网关重构」的项目，绑定仓库 `/Users/me/code/pay-gateway`，然后加一条『迭代开发』任务：完成回调验签改造，备注需要兼容旧版签名。」
   > *(模型会依次调用 `hpyer_pw_create_project` 与 `hpyer_pw_add_task`)*
 
-- **完成任务打卡**
-  > 「把「回调验签改造」那条任务标为已完成。」
-  > *(模型会先查待办拿到 `taskId`，再调用 `hpyer_pw_complete_task`)*
+- **补充或修改任务备注**
+  > 「给「回调验签改造」那条任务追加一条备注：已确认旧版签名保留至下月底。」
+  > *(模型会调用 `hpyer_pw_update_task({ taskId, note: "已确认旧版签名保留至下月底", appendNote: true })`)*
+
+- **完成任务打卡（并记录备注）**
+  > 「把「回调验签改造」那条任务标为已完成，备注已通过沙箱与灰度回归。」
+  > *(模型会先查待办拿到 `taskId`，再调用 `hpyer_pw_complete_task({ taskId, note: "已通过沙箱与灰度回归", appendNote: true })`)*
 
 - **生成并归档日报 / 周报**
   > 「帮我生成今天的日报并归档。」

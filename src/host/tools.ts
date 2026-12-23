@@ -95,6 +95,27 @@ function serializeTask(t: Task): Record<string, unknown> {
   return out;
 }
 
+function applyNoteUpdate(
+  currentNote: string | undefined,
+  noteInput: string,
+  append = false,
+): string | undefined {
+  const trimmed = String(noteInput).trim();
+  if (append) {
+    if (!trimmed) return currentNote;
+    return currentNote ? `${currentNote}\n${trimmed}` : trimmed;
+  }
+  return trimmed || undefined;
+}
+
+function formatNoteLines(note: unknown, indent = '    '): string[] {
+  if (typeof note !== 'string' || !note.trim()) return [];
+  const rawLines = note.trim().split(/\r?\n/);
+  return rawLines.map((line, idx) =>
+    idx === 0 ? `${indent}备注: ${line}` : `${indent}      ${line}`,
+  );
+}
+
 const PROJECT_SCHEMA: JsonSchemaNode = {
   type: 'object',
   properties: {
@@ -128,10 +149,14 @@ const TASK_SCHEMA: JsonSchemaNode = {
 };
 
 export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefinition<any, any>> {
-  const listProjects: DshToolDefinition<{ status?: ProjectStatus; includeTasks?: boolean }> = {
+  const listProjects: DshToolDefinition<{
+    status?: ProjectStatus;
+    includeTasks?: boolean;
+    includeDoneTasks?: boolean;
+  }> = {
     name: 'hpyer_pw_list_projects',
     description:
-      '查看个人工作台中的项目列表及各项目待办/已完成任务数统计；传入 includeTasks: true 时一并返回各项目下的待办任务明细（含 taskId，便于标记完成）。',
+      '查看个人工作台中的项目列表及各项目待办/已完成任务数统计；传入 includeTasks: true 时一并返回各项目下的待办任务明细，传入 includeDoneTasks: true 时一并返回已完成任务明细（均含 taskId 与备注，便于修改或完成任务）。',
     parameters: {
       type: 'object',
       properties: {
@@ -142,7 +167,11 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
         },
         includeTasks: {
           type: 'boolean',
-          description: '可选，设为 true 时返回每个项目下未完成的待办任务列表（含 id、title、category）',
+          description: '可选，设为 true 时返回每个项目下未完成的待办任务列表（含 id、title、category、note）',
+        },
+        includeDoneTasks: {
+          type: 'boolean',
+          description: '可选，设为 true 时返回每个项目下已完成的任务列表（按完成时间倒序，含 id、title、category、note、completedAt）',
         },
       },
       additionalProperties: false,
@@ -163,6 +192,10 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
                   type: 'array',
                   items: TASK_SCHEMA,
                 },
+                doneTasks: {
+                  type: 'array',
+                  items: TASK_SCHEMA,
+                },
               },
               required: ['id', 'name', 'status', 'order', 'createdAt', 'todoCount', 'doneCount'],
               additionalProperties: false,
@@ -180,6 +213,7 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
               todoCount: number;
               doneCount: number;
               todoTasks?: Array<Record<string, unknown>>;
+              doneTasks?: Array<Record<string, unknown>>;
             }
           >;
         };
@@ -195,6 +229,15 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
             for (const t of p.todoTasks) {
               const cat = t.category ? `[${String(t.category)}] ` : '';
               lines.push(`  - [ ] ${cat}${String(t.title)} (taskId: ${String(t.id)})`);
+              lines.push(...formatNoteLines(t.note));
+            }
+          }
+          if (p.doneTasks?.length) {
+            for (const t of p.doneTasks) {
+              const cat = t.category ? `[${String(t.category)}] ` : '';
+              const completed = t.completedAt ? `, 完成于: ${String(t.completedAt)}` : '';
+              lines.push(`  - [x] ${cat}${String(t.title)} (taskId: ${String(t.id)}${completed})`);
+              lines.push(...formatNoteLines(t.note));
             }
           }
         }
@@ -209,6 +252,7 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
         throw new Error(`Invalid status: ${String(statusFilter)}`);
       }
       const includeTasks = Boolean(args?.includeTasks);
+      const includeDoneTasks = Boolean(args?.includeDoneTasks);
       const visibleTasks = data.tasks.filter((t) => !t.deletedAt);
       const projects = data.projects
         .filter((p) => !p.archivedAt && (!statusFilter || p.status === statusFilter))
@@ -216,13 +260,19 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
         .map((p) => {
           const pTasks = visibleTasks.filter((t) => t.projectId === p.id);
           const pending = pTasks.filter((t) => !t.done);
+          const done = pTasks.filter((t) => t.done);
           const item: Record<string, unknown> = {
             ...serializeProject(p),
             todoCount: pending.length,
-            doneCount: pTasks.filter((t) => t.done).length,
+            doneCount: done.length,
           };
           if (includeTasks) {
             item.todoTasks = pending.map(serializeTask);
+          }
+          if (includeDoneTasks) {
+            item.doneTasks = [...done]
+              .sort((a, b) => (b.completedAt ?? b.createdAt).localeCompare(a.completedAt ?? a.createdAt))
+              .map(serializeTask);
           }
           return item;
         });
@@ -288,14 +338,14 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
     note?: string;
   }> = {
     name: 'hpyer_pw_add_task',
-    description: '在指定项目下添加一条待办任务（可指定任务分类名称与备注）。',
+    description: '在指定项目下添加一条待办任务（可指定任务分类名称与多行备注说明）。',
     parameters: {
       type: 'object',
       properties: {
         projectId: { type: 'string', description: '所属项目 ID（可通过 hpyer_pw_list_projects 获取）' },
         title: { type: 'string', description: '任务标题' },
         category: { type: 'string', description: '可选，任务分类名称（如：迭代开发、文档编写、需求调研、日常运维）' },
-        note: { type: 'string', description: '可选，任务备注说明' },
+        note: { type: 'string', description: '可选，任务备注说明（支持多行文本，用于记录细节、背景或进展）' },
       },
       required: ['projectId', 'title'],
       additionalProperties: false,
@@ -313,12 +363,11 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
       render: (_args, value) => {
         const res = value as { task: Task; projectName: string };
         const cat = res.task.category ? ` [${res.task.category}]` : '';
-        return [
-          {
-            type: 'text',
-            text: `已向「${res.projectName}」添加任务：${res.task.title}${cat} (id: ${res.task.id})`,
-          },
+        const lines = [
+          `已向「${res.projectName}」添加任务：${res.task.title}${cat} (id: ${res.task.id})`,
+          ...formatNoteLines(res.task.note, ''),
         ];
+        return [{ type: 'text', text: lines.join('\n') }];
       },
     },
     execute: async (args, exec) => {
@@ -326,7 +375,7 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
       const projectId = String(args?.projectId ?? '').trim();
       const title = String(args?.title ?? '').trim();
       const category = args?.category ? String(args.category).trim() : undefined;
-      const note = args?.note ? String(args.note).trim() : undefined;
+      const note = args?.note !== undefined ? applyNoteUpdate(undefined, args.note, false) : undefined;
       if (!projectId || !title) {
         throw new Error('projectId 和 title 均为必填项');
       }
@@ -342,7 +391,7 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
           projectName: proj.name,
           title,
           category: category || undefined,
-          note: note || undefined,
+          note,
           done: false,
           createdAt: new Date().toISOString(),
         };
@@ -353,13 +402,33 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
     },
   };
 
-  const completeTask: DshToolDefinition<{ taskId: string }> = {
-    name: 'hpyer_pw_complete_task',
-    description: '标记指定任务为已完成，并自动记录完成时间戳。',
+  const updateTask: DshToolDefinition<{
+    taskId: string;
+    title?: string;
+    category?: string;
+    note?: string;
+    appendNote?: boolean;
+  }> = {
+    name: 'hpyer_pw_update_task',
+    description:
+      '修改指定任务的备注、标题或分类（待办任务与已完成任务均支持修改；note 传空字符串可清空备注，设置 appendNote: true 可在原备注后追加）。',
     parameters: {
       type: 'object',
       properties: {
-        taskId: { type: 'string', description: '任务 ID' },
+        taskId: {
+          type: 'string',
+          description: '任务 ID（可通过 hpyer_pw_list_projects 配合 includeTasks 或 includeDoneTasks 获取）',
+        },
+        title: { type: 'string', description: '可选，新的任务标题（不可为空白）' },
+        category: { type: 'string', description: '可选，新的任务分类名称（传入空字符串 "" 可清除分类）' },
+        note: {
+          type: 'string',
+          description: '可选，设置或更新任务备注（支持多行文本；传入空字符串 "" 表示清空备注；不传则保持原备注不变）',
+        },
+        appendNote: {
+          type: 'boolean',
+          description: '可选，设为 true 时将 note 追加到原有备注末尾（换行分隔），而不是覆盖原备注',
+        },
       },
       required: ['taskId'],
       additionalProperties: false,
@@ -375,7 +444,89 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
       },
       render: (_args, value) => {
         const { task } = value as { task: Task };
-        return [{ type: 'text', text: `已完成任务：${task.title} (${task.completedAt})` }];
+        const cat = task.category ? ` [${task.category}]` : '';
+        const lines = [
+          `已更新任务：${task.title}${cat} (id: ${task.id})`,
+          ...(task.note ? formatNoteLines(task.note, '') : ['备注: （无）']),
+        ];
+        return [{ type: 'text', text: lines.join('\n') }];
+      },
+    },
+    execute: async (args, exec) => {
+      exec?.signal?.throwIfAborted?.();
+      const taskId = String(args?.taskId ?? '').trim();
+      if (!taskId) throw new Error('taskId 不能为空');
+      if (
+        args?.title === undefined &&
+        args?.category === undefined &&
+        args?.note === undefined
+      ) {
+        throw new Error('请至少提供 title、category 或 note 中的一个待更新字段');
+      }
+
+      const { result } = await store.mutate((data) => {
+        const task = data.tasks.find((t) => t.id === taskId && !t.deletedAt);
+        if (!task) {
+          throw new Error(`未找到任务: ${taskId}`);
+        }
+        if (args.title !== undefined) {
+          const trimmedTitle = String(args.title).trim();
+          if (!trimmedTitle) throw new Error('任务标题不能为空');
+          task.title = trimmedTitle;
+        }
+        if (args.category !== undefined) {
+          const trimmedCat = String(args.category).trim();
+          task.category = trimmedCat || undefined;
+        }
+        if (args.note !== undefined) {
+          task.note = applyNoteUpdate(task.note, args.note, Boolean(args.appendNote));
+        }
+        return serializeTask(task);
+      });
+      return { task: result };
+    },
+  };
+
+  const completeTask: DshToolDefinition<{
+    taskId: string;
+    note?: string;
+    appendNote?: boolean;
+  }> = {
+    name: 'hpyer_pw_complete_task',
+    description:
+      '标记指定任务为已完成并自动记录完成时间戳；可选同时设置、覆盖、追加或清空任务备注。',
+    parameters: {
+      type: 'object',
+      properties: {
+        taskId: { type: 'string', description: '任务 ID' },
+        note: {
+          type: 'string',
+          description: '可选，完成任务时一并编辑备注（支持多行文本；传入空字符串 "" 表示清空备注；不传则保持原备注不变）',
+        },
+        appendNote: {
+          type: 'boolean',
+          description: '可选，设为 true 时将 note 追加到原有备注末尾（换行分隔），而不是覆盖原备注',
+        },
+      },
+      required: ['taskId'],
+      additionalProperties: false,
+    },
+    output: {
+      schema: {
+        type: 'object',
+        properties: {
+          task: TASK_SCHEMA,
+        },
+        required: ['task'],
+        additionalProperties: false,
+      },
+      render: (_args, value) => {
+        const { task } = value as { task: Task };
+        const lines = [
+          `已完成任务：${task.title} (${task.completedAt})`,
+          ...formatNoteLines(task.note, ''),
+        ];
+        return [{ type: 'text', text: lines.join('\n') }];
       },
     },
     execute: async (args, exec) => {
@@ -390,6 +541,9 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
         }
         task.done = true;
         task.completedAt = task.completedAt || new Date().toISOString();
+        if (args?.note !== undefined) {
+          task.note = applyNoteUpdate(task.note, args.note, Boolean(args.appendNote));
+        }
         return serializeTask(task);
       });
       return { task: result };
@@ -523,5 +677,5 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
     },
   };
 
-  return [listProjects, createProject, addTask, completeTask, generateReportTool];
+  return [listProjects, createProject, addTask, updateTask, completeTask, generateReportTool];
 }

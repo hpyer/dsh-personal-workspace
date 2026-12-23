@@ -20,7 +20,7 @@ test('built host and client bundles follow DSH constraints', async () => {
   assert.ok(clientCode.includes('require("react")'));
 });
 
-test('Host apply registers 5 hpyer_pw_* tools and persists safely with backups', async () => {
+test('Host apply registers 6 hpyer_pw_* tools and persists safely with backups', async () => {
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'hpw-test-'));
   const dataFile = path.join(tmpDir, 'workspace.json');
 
@@ -57,6 +57,7 @@ test('Host apply registers 5 hpyer_pw_* tools and persists safely with backups',
       'hpyer_pw_create_project',
       'hpyer_pw_generate_report',
       'hpyer_pw_list_projects',
+      'hpyer_pw_update_task',
     ]);
 
     // 1. 创建项目并验证 output.render 返回 ContentBlock[]
@@ -67,12 +68,13 @@ test('Host apply registers 5 hpyer_pw_* tools and persists safely with backups',
     assert.ok(Array.isArray(projBlocks) && projBlocks[0]?.type === 'text');
     assert.ok(projBlocks[0].text.includes('测试项目 A'));
 
-    // 2. 并发写入多条任务（验证串行写队列不丢失）
+    // 2. 并发写入多条任务（验证串行写队列不丢失，且支持备注）
     const added = await Promise.all([
       registeredTools.get('hpyer_pw_add_task').execute({
         projectId: projRes.project.id,
         title: '任务 1',
         category: '迭代开发',
+        note: '初始备注 A',
       }),
       registeredTools.get('hpyer_pw_add_task').execute({
         projectId: projRes.project.id,
@@ -80,8 +82,14 @@ test('Host apply registers 5 hpyer_pw_* tools and persists safely with backups',
         category: '文档编写',
       }),
     ]);
+    assert.equal(added[0].task.note, '初始备注 A');
+    const addBlocks = registeredTools.get('hpyer_pw_add_task').output.render(
+      { projectId: projRes.project.id, title: '任务 1', category: '迭代开发', note: '初始备注 A' },
+      added[0],
+    );
+    assert.ok(addBlocks[0].text.includes('备注: 初始备注 A'));
 
-    // 2.1 查询项目及待办任务列表（验证 includeTasks: true 可拿到 taskId）
+    // 2.1 查询项目及待办任务列表（验证 includeTasks: true 可拿到 taskId 与备注）
     const listRes = await registeredTools.get('hpyer_pw_list_projects').execute({
       includeTasks: true,
     });
@@ -92,15 +100,63 @@ test('Host apply registers 5 hpyer_pw_* tools and persists safely with backups',
       .output.render({ includeTasks: true }, listRes);
     assert.ok(Array.isArray(listBlocks) && listBlocks[0]?.type === 'text');
     assert.ok(listBlocks[0].text.includes('taskId:'));
+    assert.ok(listBlocks[0].text.includes('备注: 初始备注 A'));
 
-    // 3. 完成任务 1
+    // 2.2 更新任务备注（追加、覆盖、清空、报错校验）
+    const appendRes = await registeredTools.get('hpyer_pw_update_task').execute({
+      taskId: added[0].task.id,
+      note: '补充进展 B',
+      appendNote: true,
+    });
+    assert.equal(appendRes.task.note, '初始备注 A\n补充进展 B');
+    const updateBlocks = registeredTools
+      .get('hpyer_pw_update_task')
+      .output.render({ taskId: added[0].task.id, note: '补充进展 B', appendNote: true }, appendRes);
+    assert.ok(updateBlocks[0].text.includes('初始备注 A'));
+    assert.ok(updateBlocks[0].text.includes('补充进展 B'));
+
+    await assert.rejects(
+      () => registeredTools.get('hpyer_pw_update_task').execute({ taskId: added[0].task.id }),
+      /至少提供/,
+    );
+
+    // 3. 完成任务 1 并追加完成备注
     const compRes = await registeredTools.get('hpyer_pw_complete_task').execute({
       taskId: added[0].task.id,
+      note: '验收通过',
+      appendNote: true,
     });
+    assert.equal(compRes.task.done, true);
+    assert.equal(compRes.task.note, '初始备注 A\n补充进展 B\n验收通过');
     const compBlocks = registeredTools
       .get('hpyer_pw_complete_task')
-      .output.render({ taskId: added[0].task.id }, compRes);
+      .output.render({ taskId: added[0].task.id, note: '验收通过', appendNote: true }, compRes);
     assert.ok(Array.isArray(compBlocks) && compBlocks[0]?.type === 'text');
+    assert.ok(compBlocks[0].text.includes('验收通过'));
+
+    // 3.1 验证 includeDoneTasks: true 可查询已完成任务及备注，且支持修改/清空已完成任务备注
+    const doneListRes = await registeredTools.get('hpyer_pw_list_projects').execute({
+      includeDoneTasks: true,
+    });
+    assert.equal(doneListRes.projects[0].doneTasks.length, 1);
+    assert.equal(doneListRes.projects[0].doneTasks[0].note, '初始备注 A\n补充进展 B\n验收通过');
+    const doneListBlocks = registeredTools
+      .get('hpyer_pw_list_projects')
+      .output.render({ includeDoneTasks: true }, doneListRes);
+    assert.ok(doneListBlocks[0].text.includes('- [x]'));
+    assert.ok(doneListBlocks[0].text.includes('验收通过'));
+
+    const overwriteDoneRes = await registeredTools.get('hpyer_pw_update_task').execute({
+      taskId: added[0].task.id,
+      note: '最终归档备注',
+    });
+    assert.equal(overwriteDoneRes.task.note, '最终归档备注');
+
+    const clearDoneRes = await registeredTools.get('hpyer_pw_update_task').execute({
+      taskId: added[0].task.id,
+      note: '',
+    });
+    assert.equal(clearDoneRes.task.note, undefined);
 
     // 4. 生成并归档今日日报（验证不含任务后置时间）
     const dayReport = await registeredTools.get('hpyer_pw_generate_report').execute({
@@ -115,10 +171,12 @@ test('Host apply registers 5 hpyer_pw_* tools and persists safely with backups',
       .output.render({ period: 'day', saveArchive: true }, dayReport);
     assert.ok(Array.isArray(repBlocks) && repBlocks[0]?.type === 'text');
 
-    // 5. 完成任务 2 后聚合周报（验证引用日报 + 补漏任务 2 且不重复任务 1）
-    await registeredTools.get('hpyer_pw_complete_task').execute({
+    // 5. 完成任务 2 并覆盖写入备注后聚合周报（验证引用日报 + 补漏任务 2 且不重复任务 1）
+    const comp2Res = await registeredTools.get('hpyer_pw_complete_task').execute({
       taskId: added[1].task.id,
+      note: '完成文档校对',
     });
+    assert.equal(comp2Res.task.note, '完成文档校对');
     const weekReport = await registeredTools.get('hpyer_pw_generate_report').execute({
       period: 'week',
     });
