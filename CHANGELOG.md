@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-23
+
+### Added
+- **Model Tool for Updating Tasks (`hpyer_pw_update_task`)**: Registered a new `hpyer_pw_update_task` tool to update task notes, titles, and categories for both todo and completed tasks, supporting overwrite, newline append (`appendNote: true`), and clearing notes (`note: ""`).
+- **Completed Task Listing in `hpyer_pw_list_projects`**: Added an optional `includeDoneTasks` parameter to return completed tasks (sorted by completion time descending, with `taskId` and `note`) alongside todo tasks.
+
+### Changed
+- **Task Note Editing on Completion & Enhanced Tool Rendering**: Added optional `note` and `appendNote` parameters to `hpyer_pw_complete_task` so notes can be edited or appended when completing a task, and updated `hpyer_pw_list_projects`, `hpyer_pw_add_task`, `hpyer_pw_update_task`, and `hpyer_pw_complete_task` text rendering to display task notes clearly.
+
 ## [1.3.0] - 2026-12-22
 
 ### Added
