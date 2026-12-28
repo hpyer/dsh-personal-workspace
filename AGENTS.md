@@ -37,7 +37,7 @@
 
 ### 运行时与清单
 - Node.js 版本要求：`>= 22`。
-- `package.json` 的 `engines.dsh` 必须包含当前运行的 prerelease 下界（如 `"^0.3.0-rc.2"`，不要写成 `"^0.3.0"`）。
+- `package.json` 的 `engines.dsh` 只声明当前支持的最低 DSH 版本（含 prerelease 后缀，如 `">=0.3.0-rc.4"`），**不设上限**，以便在 DSH 快速迭代期持续兼容。
 - `package.json` 必须正确导出 `./locale/*.json`、`./icon`、`./client` 及 `.`，并维护 `files` 列表。
 
 ### Host 端规范
@@ -112,4 +112,3 @@
 4. **本地验证**：运行 `pnpm typecheck`、`pnpm build`、`pnpm test` 确保通过。
 5. **提交并打 Tag**：提交版本发布 commit（如 `chore(release): vX.Y.Z`），并创建对应版本号 tag（`git tag vX.Y.Z`）。
 6. **推送并触发发布**：一次性推送分支与所有 tags（`git push && git push --tags`），由 `.github/workflows/release.yml` 自动完成 npmjs.com 发布与 GitHub Release 创建，**无需等待 GitHub Actions 执行结果**。
-

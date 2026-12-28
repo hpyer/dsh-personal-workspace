@@ -18,7 +18,7 @@
 
 ### 环境要求
 - **Node.js**：`>= 22`
-- **DeepSeek Harness (DSH)**：`>= 0.1.7-0 < 1.0.0`（支持插件管理与侧边栏菜单的 `0.1.7+` / `0.2.x` / `0.3.x` 版本）
+- **DeepSeek Harness (DSH)**：`>= 0.3.0-rc.4`（只声明最低版本、不设上限；`0.3.x` 与 `0.4.0-rc.1` 已验证）
 
 ### 方式一：通过 DSH Web UI / 桌面端安装（推荐）
 
@@ -121,7 +121,7 @@ dsh plugin --profile web remove @hpyer/dsh-personal-workspace
 以下为使用与二次开发本插件时需要注意的隐性默认行为与架构约束：
 
 ### 1. 环境兼容与目录选择限制
-- **Node.js 与 DSH 版本**：要求 `Node.js >= 22`；`package.json` 的 `engines.dsh` 声明为 `>=0.1.7-0 <1.0.0`，兼容支持插件管理与侧边栏菜单（`sidebar.panellist`）的 DSH `0.1.7+`、`0.2.x` 与 `0.3.x`（含 prerelease 版本）。
+- **Node.js 与 DSH 版本**：要求 `Node.js >= 22`；`package.json` 的 `engines.dsh` 声明为 `>=0.3.0-rc.4`，即只要求最低版本、不设上限，便于在 DSH 快速迭代期持续兼容；已在 DSH `0.3.0-rc.4` 与 `0.4.0-rc.1` 上运行验证（含 prerelease 版本）。
 - **原生目录选择器平台限制**：「📂 从目录新建」与「📂 选择目录」在 macOS 上通过 `osascript` 调用系统原生目录选择弹窗；非 macOS 平台返回 `supported: false`，需在输入框中手动填写仓库路径。
 - **拖放目录路径限制**：受浏览器、Electron 32+ 及 macOS `WKWebView` 安全沙箱限制，外部拖放文件夹通常**不暴露本机绝对路径**。因此拖放可自动读取目录名与 `README` 标题，但无法自动填入 Git 仓库路径；如需自动识别并绑定 Git 仓库，请直接使用「📂 从目录新建」或在弹窗内点击「📂 选择目录」。
 
