@@ -281,10 +281,10 @@ test('HTTP routes support inspect-directory, project rename with task sync, and 
       assert.match(JSON.parse(rawBody).error, /Method Not Allowed/);
     }
 
-    const invokeRoute = async (method, routePath, body, params) => {
+    const invokeRoute = async (method, routePath, body) => {
       const urlPath = routePath.split('?')[0];
+      // DSH 0.4 的 WebRoute 只按路径匹配（无 method 字段），方法校验由 handler 自己返回 405
       const match = routes.find((r) => {
-        if (r.method !== method) return false;
         const rp = r.path.split('/').filter(Boolean);
         const up = urlPath.split('/').filter(Boolean);
         if (rp.length !== up.length) return false;
@@ -294,6 +294,7 @@ test('HTTP routes support inspect-directory, project rename with task sync, and 
       let statusCode = 200;
       let rawBody = '';
       const req = {
+        method,
         url: routePath,
         body,
       };
@@ -312,7 +313,7 @@ test('HTTP routes support inspect-directory, project rename with task sync, and 
           statusCode = code;
         },
       };
-      await match.handler(req, res, params);
+      await match.handler(req, res);
       return { statusCode, data: rawBody ? JSON.parse(rawBody) : null };
     };
 
@@ -500,10 +501,10 @@ test('HTTP routes support reading git commits, deduplicated batch import, and ed
       assert.match(JSON.parse(rawBody).error, /Method Not Allowed/);
     }
 
-    const invokeRoute = async (method, routePath, body, params) => {
+    const invokeRoute = async (method, routePath, body) => {
       const urlPath = routePath.split('?')[0];
+      // DSH 0.4 的 WebRoute 只按路径匹配（无 method 字段），方法校验由 handler 自己返回 405
       const match = routes.find((r) => {
-        if (r.method !== method) return false;
         const rp = r.path.split('/').filter(Boolean);
         const up = urlPath.split('/').filter(Boolean);
         if (rp.length !== up.length) return false;
@@ -512,7 +513,7 @@ test('HTTP routes support reading git commits, deduplicated batch import, and ed
       assert.ok(match, `Route not found: ${method} ${routePath}`);
       let statusCode = 200;
       let rawBody = '';
-      const req = { url: routePath, body };
+      const req = { method, url: routePath, body };
       const res = {
         headersSent: false,
         writableEnded: false,
@@ -528,7 +529,7 @@ test('HTTP routes support reading git commits, deduplicated batch import, and ed
           statusCode = code;
         },
       };
-      await match.handler(req, res, params);
+      await match.handler(req, res);
       return { statusCode, data: rawBody ? JSON.parse(rawBody) : null };
     };
 

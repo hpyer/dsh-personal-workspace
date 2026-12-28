@@ -47,10 +47,9 @@ const VALID_AI_STYLES: readonly AiOptimizeStyle[] = [
 export interface WebServerService {
   register(route: {
     kind: 'exact' | 'prefix';
-    method?: string;
     path: string;
     auth: 'required' | 'anonymous' | 'deny';
-    handler: (req: IncomingMessage, res: ServerResponse, params?: Record<string, string>) => unknown;
+    handler: (req: IncomingMessage, res: ServerResponse) => unknown;
   }): (() => void) | void;
 }
 
@@ -118,27 +117,22 @@ export function registerWorkspaceRoutes(
   const mount = (
     method: string,
     subPath: string,
-    handler: (
-      req: IncomingMessage,
-      res: ServerResponse,
-      params?: Record<string, string>,
-    ) => Promise<void>,
+    handler: (req: IncomingMessage, res: ServerResponse) => Promise<void>,
   ) => {
     try {
       const expectedMethod = method.toUpperCase();
       const dispose = webServer.register({
         kind: 'exact',
-        method: expectedMethod,
         path: `${ROUTE_PREFIX}${subPath}`,
         auth: 'required',
-        handler: async (req, res, params) => {
+        handler: async (req, res) => {
           if (req.method && req.method.toUpperCase() !== expectedMethod) {
             res.setHeader('Allow', expectedMethod);
             sendJson(res, 405, { error: `Method Not Allowed (expected ${expectedMethod})` });
             return;
           }
           try {
-            await handler(req, res, params);
+            await handler(req, res);
           } catch (err) {
             if (err instanceof HttpError) {
               sendJson(res, err.statusCode, { error: err.message });
