@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api';
+import { useHostColorScheme } from '../hostTheme';
 import { ensureStylesInjected } from '../styles';
 import type {
   GeneratedReport,
@@ -131,6 +132,8 @@ export const Dashboard: React.FC = () => {
       ? window.matchMedia('(prefers-color-scheme: dark)').matches
       : true,
   );
+  // 宿主 DSH 已解析的深浅色（跟随模式优先于系统偏好；宿主无主题服务时为 undefined）
+  const hostScheme = useHostColorScheme();
 
   // 选择与筛选状态（有缓存快照时直接套用持久化默认展开设置，避免切换面板闪烁）
   const [selectedProjectId, setSelectedProjectId] = useState<string>('ALL');
@@ -412,7 +415,9 @@ export const Dashboard: React.FC = () => {
   }, []);
 
   const resolvedTheme =
-    themeMode === 'system' ? (systemDark ? 'dark' : 'light') : themeMode;
+    themeMode === 'system'
+      ? (hostScheme ?? (systemDark ? 'dark' : 'light'))
+      : themeMode;
 
   const sortedProjects = useMemo(
     () => [...data.projects].sort((a, b) => a.order - b.order),
@@ -1421,6 +1426,7 @@ export const Dashboard: React.FC = () => {
       ref={shellRef}
       className="hpw-shell"
       data-hpw-theme={resolvedTheme}
+      data-hpw-follow={themeMode === 'system' ? 'host' : undefined}
       data-hpw-accent={themeColor}
       onDragEnter={(e) => {
         if (!isExternalFileDrag(e)) return;

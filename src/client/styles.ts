@@ -2,17 +2,17 @@ const STYLE_ID = 'hpw-personal-workspace-styles';
 
 const CSS_TEXT = `
 .hpw-shell {
-  --hpw-bg-primary: var(--dsw-alias-bg-primary, #0d1017);
-  --hpw-bg-secondary: var(--dsw-alias-bg-secondary, #131824);
-  --hpw-bg-card: var(--dsw-alias-bg-elevated, rgba(20, 25, 38, 0.84));
-  --hpw-bg-card-hover: var(--dsw-alias-bg-hover, rgba(28, 35, 54, 0.96));
+  --hpw-bg-primary: var(--dsw-alias-bg-base, #0d1017);
+  --hpw-bg-secondary: var(--dsw-alias-bg-layer-1, #131824);
+  --hpw-bg-card: var(--dsw-alias-bg-layer-1, rgba(20, 25, 38, 0.84));
+  --hpw-bg-card-hover: var(--dsw-alias-bg-layer-2, rgba(28, 35, 54, 0.96));
   --hpw-bg-hover: rgba(148, 163, 184, 0.08);
   --hpw-bg-active: rgba(99, 102, 241, 0.16);
-  --hpw-bg-elevated: var(--dsw-alias-bg-elevated, #141926);
-  --hpw-text-primary: var(--dsw-alias-text-primary, #f1f5f9);
-  --hpw-text-secondary: var(--dsw-alias-text-secondary, #94a3b8);
-  --hpw-text-tertiary: var(--dsw-alias-text-tertiary, #64748b);
-  --hpw-border-primary: var(--dsw-alias-border-primary, rgba(148, 163, 184, 0.16));
+  --hpw-bg-elevated: var(--dsw-alias-bg-overlay, #141926);
+  --hpw-text-primary: var(--dsw-alias-label-primary, #f1f5f9);
+  --hpw-text-secondary: var(--dsw-alias-label-secondary, #94a3b8);
+  --hpw-text-tertiary: color-mix(in srgb, var(--dsw-alias-label-secondary, #94a3b8) 76%, transparent);
+  --hpw-border-primary: var(--dsw-alias-border-l1, rgba(148, 163, 184, 0.16));
   --hpw-border-strong: rgba(148, 163, 184, 0.34);
   --hpw-border-subtle: rgba(148, 163, 184, 0.09);
   --hpw-brand-primary: var(--dsw-alias-brand-primary, #6366f1);
@@ -79,6 +79,24 @@ const CSS_TEXT = `
   --hpw-tooltip-text: #f8fafc;
   --hpw-tooltip-border: rgba(15, 23, 42, 0.2);
   color-scheme: light;
+}
+
+/*
+ * 跟随宿主 DSH 主题（仅面板「跟随系统」时启用）：
+ * 用 DSH 公共别名 token 覆盖中性色，品牌色与派生色仍走插件自己的深浅色调色板，
+ * 这样宿主切换浅色/深色（含第三方主题）时面板表面、文字与描边同步变化。
+ */
+.hpw-shell[data-hpw-follow="host"] {
+  --hpw-bg-primary: var(--dsw-alias-bg-base, #0d1017);
+  --hpw-bg-secondary: var(--dsw-alias-bg-layer-1, #131824);
+  --hpw-bg-card: var(--dsw-alias-bg-layer-1, rgba(20, 25, 38, 0.84));
+  --hpw-bg-card-hover: var(--dsw-alias-bg-layer-2, rgba(28, 35, 54, 0.96));
+  --hpw-bg-elevated: var(--dsw-alias-bg-overlay, #141926);
+  --hpw-text-primary: var(--dsw-alias-label-primary, #f1f5f9);
+  --hpw-text-secondary: var(--dsw-alias-label-secondary, #94a3b8);
+  --hpw-text-tertiary: color-mix(in srgb, var(--dsw-alias-label-secondary, #94a3b8) 76%, transparent);
+  --hpw-border-primary: var(--dsw-alias-border-l1, rgba(148, 163, 184, 0.16));
+  --hpw-border-strong: var(--dsw-alias-border-l2, rgba(148, 163, 184, 0.34));
 }
 
 /* 主题配色预设（深色 + 浅色双模式适配） */
@@ -1738,7 +1756,12 @@ const CSS_TEXT = `
 
 export function ensureStylesInjected(): void {
   if (typeof document === 'undefined') return;
-  if (document.getElementById(STYLE_ID)) return;
+  const existing = document.getElementById(STYLE_ID);
+  if (existing) {
+    // 插件 HMR/升级后样式内容可能变化：复用同一节点但同步最新 CSS，避免旧规则残留
+    if (existing.textContent !== CSS_TEXT) existing.textContent = CSS_TEXT;
+    return;
+  }
   const style = document.createElement('style');
   style.id = STYLE_ID;
   style.textContent = CSS_TEXT;
