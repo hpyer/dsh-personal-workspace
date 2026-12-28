@@ -127,6 +127,8 @@ export const HpwSelect: React.FC<HpwSelectProps> = ({
       <button
         ref={triggerRef}
         type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
         className={`hpw-select-trigger ${variantClass} ${extraClass} ${open ? 'is-open' : ''}`}
         data-tip={tip}
         onClick={() => {
