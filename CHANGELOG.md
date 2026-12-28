@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-28
+
+### Fixed
+- **Tasks Could Not Be Recategorized After Creation**: The task-row category badge was display-only, so a category could only be picked in the quick-add box. The badge is now clickable and opens an inline category bar where the category can be switched or cleared (including categories already renamed or deleted in category management, which are shown as their historical name snapshot), and the change is reflected in later daily/weekly report aggregation.
+
+### Changed
+- **Inline Category Bar Instead of Dropdown**: The category picker expands below the task row like the existing start-time and progress editors. A floating dropdown was translucent and painted under following task rows because completed rows create an opacity stacking context.
+- **Dropdown Accessibility**: Select triggers expose `aria-haspopup` and `aria-expanded` so assistive technology can follow the popup state.
+
 ## [1.4.0] - 2026-12-28
 
 ### Added
