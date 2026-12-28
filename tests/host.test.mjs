@@ -83,6 +83,7 @@ test('Host apply registers 6 hpyer_pw_* tools and persists safely with backups',
       }),
     ]);
     assert.equal(added[0].task.note, '初始备注 A');
+    assert.equal(added[0].task.progress, 0, '新建任务进度应为 0');
     const addBlocks = registeredTools.get('hpyer_pw_add_task').output.render(
       { projectId: projRes.project.id, title: '任务 1', category: '迭代开发', note: '初始备注 A' },
       added[0],
@@ -120,6 +121,25 @@ test('Host apply registers 6 hpyer_pw_* tools and persists safely with backups',
       /至少提供/,
     );
 
+    // 2.3 更新完成进度（0-100 校验）
+    const progressRes = await registeredTools.get('hpyer_pw_update_task').execute({
+      taskId: added[1].task.id,
+      progress: 60,
+    });
+    assert.equal(progressRes.task.progress, 60);
+    const progressBlocks = registeredTools
+      .get('hpyer_pw_update_task')
+      .output.render({ taskId: added[1].task.id, progress: 60 }, progressRes);
+    assert.ok(progressBlocks[0].text.includes('进度: 60%'));
+    await assert.rejects(
+      () =>
+        registeredTools.get('hpyer_pw_update_task').execute({
+          taskId: added[1].task.id,
+          progress: 120,
+        }),
+      /进度必须在 0-100 之间/,
+    );
+
     // 3. 完成任务 1 并追加完成备注
     const compRes = await registeredTools.get('hpyer_pw_complete_task').execute({
       taskId: added[0].task.id,
@@ -127,6 +147,7 @@ test('Host apply registers 6 hpyer_pw_* tools and persists safely with backups',
       appendNote: true,
     });
     assert.equal(compRes.task.done, true);
+    assert.equal(compRes.task.progress, 100, '完成任务进度应为 100');
     assert.equal(compRes.task.note, '初始备注 A\n补充进展 B\n验收通过');
     const compBlocks = registeredTools
       .get('hpyer_pw_complete_task')
@@ -269,6 +290,65 @@ test('Model tools can set a task start time (createdAt)', async () => {
       persisted.tasks.find((t) => t.id === created.task.id).createdAt,
       '2026-12-27T01:00:00.000Z',
     );
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('Legacy tasks without progress are normalized to 0/100', async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'hpw-progress-test-'));
+  const dataFile = path.join(tmpDir, 'workspace.json');
+
+  try {
+    const now = '2026-12-20T02:00:00.000Z';
+    await fs.writeFile(
+      dataFile,
+      JSON.stringify({
+        schemaVersion: 1,
+        categories: [],
+        projects: [{ id: 'p-old', name: '旧项目', status: 'active', order: 0, createdAt: now }],
+        tasks: [
+          { id: 't-todo', projectId: 'p-old', title: '旧待办', done: false, createdAt: now },
+          {
+            id: 't-done',
+            projectId: 'p-old',
+            title: '旧已完成',
+            done: true,
+            createdAt: now,
+            completedAt: now,
+          },
+        ],
+        reports: [],
+        settings: {},
+      }),
+      'utf8',
+    );
+
+    const hostMod = await import('../dist/host/index.js');
+    const tools = new Map();
+    const fakeCtx = {
+      tools: {
+        register(tool) {
+          tools.set(tool.name, tool);
+          return () => tools.delete(tool.name);
+        },
+      },
+      effect(fn) {
+        fn();
+      },
+      inject() {
+        // CLI 模式无 webServer
+      },
+    };
+    hostMod.apply(fakeCtx, { dataFile });
+
+    const list = await tools.get('hpyer_pw_list_projects').execute({
+      includeTasks: true,
+      includeDoneTasks: true,
+    });
+    const project = list.projects[0];
+    assert.equal(project.todoTasks[0].progress, 0);
+    assert.equal(project.doneTasks[0].progress, 100);
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
@@ -702,6 +782,33 @@ test('HTTP routes support reading git commits, deduplicated batch import, and ed
       createdAt: 'not-a-valid-date',
     });
     assert.equal(invalidStart.statusCode, 400);
+
+    // 4.2 完成进度：新建默认 0，更新生效，完成置 100，重开归 0
+    assert.equal(todoTask.progress, 0);
+    const updatedProgress = await invokeRoute('POST', '/hpyer-personal-workspace/api/task-update', {
+      id: todoTask.id,
+      progress: 60,
+    });
+    assert.equal(updatedProgress.statusCode, 200);
+    assert.equal(updatedProgress.data.task.progress, 60);
+
+    const invalidProgress = await invokeRoute('POST', '/hpyer-personal-workspace/api/task-update', {
+      id: todoTask.id,
+      progress: 120,
+    });
+    assert.equal(invalidProgress.statusCode, 400);
+
+    const completedProgress = await invokeRoute(
+      'POST',
+      '/hpyer-personal-workspace/api/task-complete',
+      { id: todoTask.id },
+    );
+    assert.equal(completedProgress.data.task.progress, 100);
+
+    const reopened = await invokeRoute('POST', '/hpyer-personal-workspace/api/task-reopen', {
+      id: todoTask.id,
+    });
+    assert.equal(reopened.data.task.progress, 0);
 
     // 5. 校验所有路由均为扁平静态路径且无任何前缀重叠，彻底杜绝 DSH 路由冲突
     const allPaths = routes.map((r) => r.path);
