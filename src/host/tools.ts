@@ -85,6 +85,7 @@ function serializeTask(t: Task): Record<string, unknown> {
     projectId: t.projectId,
     title: t.title,
     done: t.done,
+    progress: t.progress,
     createdAt: t.createdAt,
   };
   if (t.projectName) out.projectName = t.projectName;
@@ -126,6 +127,21 @@ function parseStartTime(raw: unknown): string {
   return parsed.toISOString();
 }
 
+function parseProgress(raw: unknown): number {
+  if (typeof raw === 'string' && raw.trim() === '') {
+    throw new Error('进度不能为空，请传入 0-100 的整数');
+  }
+  const value = typeof raw === 'number' ? raw : Number(String(raw ?? '').trim());
+  if (!Number.isFinite(value)) {
+    throw new Error('进度必须是 0-100 的整数');
+  }
+  const rounded = Math.round(value);
+  if (rounded < 0 || rounded > 100) {
+    throw new Error('进度必须在 0-100 之间');
+  }
+  return rounded;
+}
+
 function formatStartTime(iso: string): string {
   const parsed = new Date(iso);
   return Number.isNaN(parsed.getTime())
@@ -157,11 +173,12 @@ const TASK_SCHEMA: JsonSchemaNode = {
     category: { type: 'string' },
     note: { type: 'string' },
     done: { type: 'boolean' },
+    progress: { type: 'integer' },
     createdAt: { type: 'string' },
     completedAt: { type: 'string' },
     sourceCommitHash: { type: 'string' },
   },
-  required: ['id', 'projectId', 'title', 'done', 'createdAt'],
+  required: ['id', 'projectId', 'title', 'done', 'progress', 'createdAt'],
   additionalProperties: false,
 };
 
@@ -245,7 +262,9 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
           if (p.todoTasks?.length) {
             for (const t of p.todoTasks) {
               const cat = t.category ? `[${String(t.category)}] ` : '';
-              lines.push(`  - [ ] ${cat}${String(t.title)} (taskId: ${String(t.id)})`);
+              lines.push(
+                `  - [ ] ${cat}${String(t.title)} (taskId: ${String(t.id)}, 进度: ${String(t.progress ?? 0)}%)`,
+              );
               lines.push(...formatNoteLines(t.note));
             }
           }
@@ -354,10 +373,11 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
     category?: string;
     note?: string;
     createdAt?: string;
+    progress?: number;
   }> = {
     name: 'hpyer_pw_add_task',
     description:
-      '在指定项目下添加一条待办任务（可指定任务分类名称、多行备注说明与开始时间）。',
+      '在指定项目下添加一条待办任务（可指定任务分类名称、多行备注说明、开始时间与完成进度）。',
     parameters: {
       type: 'object',
       properties: {
@@ -369,6 +389,10 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
           type: 'string',
           description:
             '可选，任务开始时间（ISO 8601，如 2026-12-28T14:18:00+08:00）；不传则使用当前时间',
+        },
+        progress: {
+          type: 'integer',
+          description: '可选，完成进度（0-100 的整数，默认 0；任务标记完成时会自动置为 100）',
         },
       },
       required: ['projectId', 'title'],
@@ -390,6 +414,7 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
         const lines = [
           `已向「${res.projectName}」添加任务：${res.task.title}${cat} (id: ${res.task.id})`,
           `开始时间: ${formatStartTime(res.task.createdAt)}`,
+          `进度: ${res.task.progress}%`,
           ...formatNoteLines(res.task.note, ''),
         ];
         return [{ type: 'text', text: lines.join('\n') }];
@@ -403,6 +428,7 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
       const note = args?.note !== undefined ? applyNoteUpdate(undefined, args.note, false) : undefined;
       const createdAt =
         args?.createdAt !== undefined ? parseStartTime(args.createdAt) : new Date().toISOString();
+      const progress = args?.progress !== undefined ? parseProgress(args.progress) : 0;
       if (!projectId || !title) {
         throw new Error('projectId 和 title 均为必填项');
       }
@@ -420,6 +446,7 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
           category: category || undefined,
           note,
           done: false,
+          progress,
           createdAt,
         };
         data.tasks.unshift(task);
@@ -436,10 +463,11 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
     note?: string;
     appendNote?: boolean;
     createdAt?: string;
+    progress?: number;
   }> = {
     name: 'hpyer_pw_update_task',
     description:
-      '修改指定任务的备注、标题、分类或开始时间（待办任务与已完成任务均支持修改；note 传空字符串可清空备注，设置 appendNote: true 可在原备注后追加）。',
+      '修改指定任务的备注、标题、分类、开始时间或完成进度（待办任务与已完成任务均支持修改；note 传空字符串可清空备注，设置 appendNote: true 可在原备注后追加）。',
     parameters: {
       type: 'object',
       properties: {
@@ -462,6 +490,10 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
           description:
             '可选，修正任务开始时间（ISO 8601，如 2026-12-28T14:18:00+08:00），用于对齐真实开始时刻',
         },
+        progress: {
+          type: 'integer',
+          description: '可选，设置完成进度（0-100 的整数）；已完成任务改进度不会改变完成状态',
+        },
       },
       required: ['taskId'],
       additionalProperties: false,
@@ -483,6 +515,7 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
           ...(args.createdAt !== undefined
             ? [`开始时间: ${formatStartTime(task.createdAt)}`]
             : []),
+          ...(args.progress !== undefined ? [`进度: ${task.progress}%`] : []),
           ...(task.note ? formatNoteLines(task.note, '') : ['备注: （无）']),
         ];
         return [{ type: 'text', text: lines.join('\n') }];
@@ -496,9 +529,10 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
         args?.title === undefined &&
         args?.category === undefined &&
         args?.note === undefined &&
-        args?.createdAt === undefined
+        args?.createdAt === undefined &&
+        args?.progress === undefined
       ) {
-        throw new Error('请至少提供 title、category、note 或 createdAt 中的一个待更新字段');
+        throw new Error('请至少提供 title、category、note、createdAt 或 progress 中的一个待更新字段');
       }
 
       const { result } = await store.mutate((data) => {
@@ -520,6 +554,9 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
         }
         if (args.createdAt !== undefined) {
           task.createdAt = parseStartTime(args.createdAt);
+        }
+        if (args.progress !== undefined) {
+          task.progress = parseProgress(args.progress);
         }
         return serializeTask(task);
       });
@@ -563,7 +600,7 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
       render: (_args, value) => {
         const { task } = value as { task: Task };
         const lines = [
-          `已完成任务：${task.title} (${task.completedAt})`,
+          `已完成任务：${task.title} (${task.completedAt})，进度 100%`,
           ...formatNoteLines(task.note, ''),
         ];
         return [{ type: 'text', text: lines.join('\n') }];
@@ -580,6 +617,7 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
           throw new Error(`未找到任务: ${taskId}`);
         }
         task.done = true;
+        task.progress = 100;
         task.completedAt = task.completedAt || new Date().toISOString();
         if (args?.note !== undefined) {
           task.note = applyNoteUpdate(task.note, args.note, Boolean(args.appendNote));
