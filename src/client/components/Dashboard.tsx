@@ -193,6 +193,8 @@ export const Dashboard: React.FC = () => {
   const [progressDraft, setProgressDraft] = useState('');
   const [savingProgress, setSavingProgress] = useState(false);
   const progressInputRef = useRef<HTMLInputElement | null>(null);
+  const [editingCategoryTaskId, setEditingCategoryTaskId] = useState<string | null>(null);
+  const [savingCategoryTaskId, setSavingCategoryTaskId] = useState<string | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerPeriod, setDrawerPeriod] = useState<ReportPeriod>('day');
   const [viewingRecord, setViewingRecord] = useState<ReportRecord | null>(null);
@@ -809,6 +811,7 @@ export const Dashboard: React.FC = () => {
 
   const openNoteEditor = useCallback((task: Task) => {
     setEditingTimeTaskId(null);
+    setEditingCategoryTaskId(null);
     setEditingNoteTaskId((prev) => {
       if (prev === task.id) return null;
       setNoteDraft(task.note ?? '');
@@ -823,6 +826,7 @@ export const Dashboard: React.FC = () => {
     if (task.done) return;
     setEditingNoteTaskId(null);
     setEditingProgressTaskId(null);
+    setEditingCategoryTaskId(null);
     setEditingTimeTaskId((prev) => {
       if (prev === task.id) return null;
       setTimeDraft(formatDateTimeLocal(task.createdAt));
@@ -870,6 +874,7 @@ export const Dashboard: React.FC = () => {
     if (task.done) return;
     setEditingNoteTaskId(null);
     setEditingTimeTaskId(null);
+    setEditingCategoryTaskId(null);
     setEditingProgressTaskId((prev) => {
       if (prev === task.id) return null;
       setProgressDraft(String(task.progress ?? 0));
@@ -931,6 +936,40 @@ export const Dashboard: React.FC = () => {
     [noteDraft, savingNote, showToast],
   );
 
+  // 已录入任务就地重新选择分类（传空字符串即清除分类）
+  const handleChangeTaskCategory = useCallback(
+    async (task: Task, nextCategory: string) => {
+      const next = nextCategory.trim();
+      if ((task.category ?? '') === next) {
+        setEditingCategoryTaskId(null);
+        return;
+      }
+      setSavingCategoryTaskId((prev) => (prev === task.id ? prev : task.id));
+      try {
+        const { task: updated } = await api.updateTask(task.id, { category: next });
+        setData((prev) => ({
+          ...prev,
+          tasks: prev.tasks.map((t) => (t.id === updated.id ? updated : t)),
+        }));
+        setEditingCategoryTaskId(null);
+        showToast(updated.category ? `已修改分类为「${updated.category}」` : '已清除任务分类');
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : '修改任务分类失败');
+      } finally {
+        setSavingCategoryTaskId((prev) => (prev === task.id ? null : prev));
+      }
+    },
+    [showToast],
+  );
+
+  // 行内展开分类选择条（不使用浮层，避免任务行层叠上下文导致下拉被遮挡）
+  const openCategoryEditor = useCallback((task: Task) => {
+    setEditingNoteTaskId(null);
+    setEditingTimeTaskId(null);
+    setEditingProgressTaskId(null);
+    setEditingCategoryTaskId((prev) => (prev === task.id ? null : task.id));
+  }, []);
+
   const openGenerateDrawer = useCallback(
     async (period: ReportPeriod) => {
       setDrawerPeriod(period);
@@ -956,6 +995,9 @@ export const Dashboard: React.FC = () => {
   const handleToggleTask = async (task: Task) => {
     if (editingTimeTaskId === task.id) {
       setEditingTimeTaskId(null);
+    }
+    if (editingCategoryTaskId === task.id) {
+      setEditingCategoryTaskId(null);
     }
     if (editingProgressTaskId === task.id) {
       setEditingProgressTaskId(null);
@@ -1232,6 +1274,11 @@ export const Dashboard: React.FC = () => {
             }`
         : `开始时间：${formatFullDateTime(t.createdAt)}（点击修改）`;
     const catColor = getCategoryColor(t.category);
+    // 任务引用的分类若已被改名或删除，仍需作为「历史分类」展示并可重新选择
+    const legacyCategory =
+      t.category && !data.categories.some((c) => c.name === t.category)
+        ? t.category
+        : null;
     const animClass = [
       animNewTaskId === t.id ? 'is-anim-task-enter' : '',
       animDoneTaskId === t.id ? 'is-anim-task-done' : '',
@@ -1244,6 +1291,7 @@ export const Dashboard: React.FC = () => {
     const isEditingNote = editingNoteTaskId === t.id;
     const isEditingTime = !t.done && editingTimeTaskId === t.id;
     const isEditingProgress = !t.done && editingProgressTaskId === t.id;
+    const isEditingCategory = editingCategoryTaskId === t.id;
 
     return (
       <div key={t.id} className="hpw-task-wrap">
@@ -1276,18 +1324,40 @@ export const Dashboard: React.FC = () => {
             >
               {t.title}
             </span>
-            {t.category ? (
-              <span
-                className="hpw-cat-badge"
-                style={{
-                  background: `${catColor}20`,
-                  color: catColor,
-                  borderColor: `${catColor}40`,
-                }}
+            <button
+              type="button"
+              className={`hpw-cat-badge hpw-cat-badge-btn ${
+                t.category ? 'has-cat' : 'is-empty'
+              } ${isEditingCategory ? 'is-editing' : ''}`}
+              data-tip={
+                t.category ? `分类：${t.category}（点击重新选择）` : '点击选择任务分类'
+              }
+              style={
+                t.category
+                  ? {
+                      background: `${catColor}20`,
+                      color: catColor,
+                      borderColor: `${catColor}40`,
+                    }
+                  : undefined
+              }
+              onClick={() => openCategoryEditor(t)}
+            >
+              <span>{t.category ?? '＋ 分类'}</span>
+              <svg
+                width="9"
+                height="9"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
               >
-                {t.category}
-              </span>
-            ) : null}
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
             {selectedProjectId === 'ALL' && displayProjName ? (
               <span className="hpw-proj-tag">{displayProjName}</span>
             ) : null}
@@ -1350,6 +1420,69 @@ export const Dashboard: React.FC = () => {
             </button>
           </div>
         </div>
+
+        {isEditingCategory ? (
+          <div className="hpw-task-cat-editor">
+            <div className="hpw-task-cat-editor-left">
+              <span className="hpw-task-time-label">任务分类</span>
+              <div className="hpw-task-cat-options">
+                <button
+                  type="button"
+                  className={`hpw-cat-chip is-none ${t.category ? '' : 'is-active'}`}
+                  disabled={savingCategoryTaskId === t.id}
+                  onClick={() => void handleChangeTaskCategory(t, '')}
+                >
+                  无分类
+                </button>
+                {data.categories.map((c) => {
+                  const active = t.category === c.name;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className={`hpw-cat-chip ${active ? 'is-active' : ''}`}
+                      style={{
+                        color: c.color,
+                        borderColor: `${c.color}${active ? '80' : '33'}`,
+                        background: `${c.color}${active ? '26' : '12'}`,
+                      }}
+                      disabled={savingCategoryTaskId === t.id}
+                      onClick={() => void handleChangeTaskCategory(t, c.name)}
+                    >
+                      <span className="hpw-cat-chip-dot" style={{ background: c.color }} />
+                      {c.name}
+                    </button>
+                  );
+                })}
+                {legacyCategory ? (
+                  <button
+                    type="button"
+                    className="hpw-cat-chip is-active is-legacy"
+                    data-tip="该分类已从分类管理中移除或改名，历史任务保留原名快照"
+                    disabled={savingCategoryTaskId === t.id}
+                    onClick={() => void handleChangeTaskCategory(t, legacyCategory)}
+                  >
+                    <span className="hpw-cat-chip-dot" style={{ background: catColor }} />
+                    {legacyCategory}（历史分类）
+                  </button>
+                ) : null}
+              </div>
+            </div>
+            <div className="hpw-task-time-actions">
+              {savingCategoryTaskId === t.id ? (
+                <span className="hpw-task-cat-hint">保存中...</span>
+              ) : null}
+              <button
+                type="button"
+                className="hpw-btn hpw-btn-sm hpw-btn-ghost"
+                disabled={savingCategoryTaskId === t.id}
+                onClick={() => setEditingCategoryTaskId(null)}
+              >
+                取消
+              </button>
+            </div>
+          </div>
+        ) : null}
 
         {isEditingTime ? (
           <form
