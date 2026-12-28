@@ -35,6 +35,7 @@ export interface Task {
   note?: string;
   category?: string;
   done: boolean;
+  progress: number;
   createdAt: string;
   completedAt?: string;
   sourceCommitHash?: string;

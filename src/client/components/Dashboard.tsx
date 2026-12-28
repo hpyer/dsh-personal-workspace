@@ -189,6 +189,10 @@ export const Dashboard: React.FC = () => {
   const [timeDraft, setTimeDraft] = useState('');
   const [savingTime, setSavingTime] = useState(false);
   const timeInputRef = useRef<HTMLInputElement | null>(null);
+  const [editingProgressTaskId, setEditingProgressTaskId] = useState<string | null>(null);
+  const [progressDraft, setProgressDraft] = useState('');
+  const [savingProgress, setSavingProgress] = useState(false);
+  const progressInputRef = useRef<HTMLInputElement | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerPeriod, setDrawerPeriod] = useState<ReportPeriod>('day');
   const [viewingRecord, setViewingRecord] = useState<ReportRecord | null>(null);
@@ -818,6 +822,7 @@ export const Dashboard: React.FC = () => {
   const openTimeEditor = useCallback((task: Task) => {
     if (task.done) return;
     setEditingNoteTaskId(null);
+    setEditingProgressTaskId(null);
     setEditingTimeTaskId((prev) => {
       if (prev === task.id) return null;
       setTimeDraft(formatDateTimeLocal(task.createdAt));
@@ -859,6 +864,50 @@ export const Dashboard: React.FC = () => {
       }
     },
     [savingTime, showToast, timeDraft],
+  );
+
+  const openProgressEditor = useCallback((task: Task) => {
+    if (task.done) return;
+    setEditingNoteTaskId(null);
+    setEditingTimeTaskId(null);
+    setEditingProgressTaskId((prev) => {
+      if (prev === task.id) return null;
+      setProgressDraft(String(task.progress ?? 0));
+      window.setTimeout(() => {
+        progressInputRef.current?.focus();
+        progressInputRef.current?.select();
+      }, 0);
+      return task.id;
+    });
+  }, []);
+
+  const handleSaveTaskProgress = useCallback(
+    async (task: Task) => {
+      if (savingProgress) return;
+      const raw = progressDraft.trim();
+      const value = Number(raw);
+      if (!raw || !Number.isFinite(value) || value < 0 || value > 100) {
+        showToast('进度需为 0-100 的数字');
+        return;
+      }
+      setSavingProgress(true);
+      try {
+        const { task: updated } = await api.updateTask(task.id, {
+          progress: Math.round(value),
+        });
+        setData((prev) => ({
+          ...prev,
+          tasks: prev.tasks.map((t) => (t.id === updated.id ? updated : t)),
+        }));
+        setEditingProgressTaskId(null);
+        showToast(`已更新进度为 ${updated.progress}%`);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : '修改进度失败');
+      } finally {
+        setSavingProgress(false);
+      }
+    },
+    [progressDraft, savingProgress, showToast],
   );
 
   const handleSaveTaskNote = useCallback(
@@ -907,6 +956,9 @@ export const Dashboard: React.FC = () => {
   const handleToggleTask = async (task: Task) => {
     if (editingTimeTaskId === task.id) {
       setEditingTimeTaskId(null);
+    }
+    if (editingProgressTaskId === task.id) {
+      setEditingProgressTaskId(null);
     }
     if (!task.done) {
       setAnimCompletingId(task.id);
@@ -1191,6 +1243,7 @@ export const Dashboard: React.FC = () => {
 
     const isEditingNote = editingNoteTaskId === t.id;
     const isEditingTime = !t.done && editingTimeTaskId === t.id;
+    const isEditingProgress = !t.done && editingProgressTaskId === t.id;
 
     return (
       <div key={t.id} className="hpw-task-wrap">
@@ -1245,6 +1298,20 @@ export const Dashboard: React.FC = () => {
             ) : null}
           </div>
           <div className="hpw-task-right">
+            {t.done ? (
+              <span className="hpw-task-progress is-done" data-tip="任务已完成（进度 100%）">
+                {t.progress ?? 100}%
+              </span>
+            ) : (
+              <button
+                type="button"
+                className={`hpw-task-progress is-editable ${isEditingProgress ? 'is-editing' : ''}`}
+                data-tip={`完成进度：${t.progress ?? 0}%（点击修改）`}
+                onClick={() => openProgressEditor(t)}
+              >
+                {t.progress ?? 0}%
+              </button>
+            )}
             {t.done ? (
               <span className="hpw-task-time" data-tip={timeTip}>
                 {timeStr}
@@ -1330,6 +1397,64 @@ export const Dashboard: React.FC = () => {
                 disabled={savingTime || !timeDraft}
               >
                 {savingTime ? '保存中...' : '保存'}
+              </button>
+            </div>
+          </form>
+        ) : null}
+
+        {isEditingProgress ? (
+          <form
+            className="hpw-task-time-editor"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleSaveTaskProgress(t);
+            }}
+          >
+            <div className="hpw-task-time-editor-left">
+              <span className="hpw-task-time-label">完成进度</span>
+              <input
+                ref={progressInputRef}
+                type="number"
+                min={0}
+                max={100}
+                step={5}
+                className="hpw-task-time-input hpw-task-progress-input"
+                value={progressDraft}
+                onChange={(e) => setProgressDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    setEditingProgressTaskId(null);
+                  }
+                }}
+              />
+              <span className="hpw-task-progress-suffix">%</span>
+              {[0, 25, 50, 75, 100].map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  className="hpw-btn hpw-btn-sm hpw-btn-ghost"
+                  disabled={savingProgress}
+                  onClick={() => setProgressDraft(String(value))}
+                >
+                  {value}%
+                </button>
+              ))}
+            </div>
+            <div className="hpw-task-time-actions">
+              <button
+                type="button"
+                className="hpw-btn hpw-btn-sm hpw-btn-ghost"
+                disabled={savingProgress}
+                onClick={() => setEditingProgressTaskId(null)}
+              >
+                取消
+              </button>
+              <button
+                type="submit"
+                className="hpw-btn hpw-btn-sm hpw-btn-primary"
+                disabled={savingProgress || !progressDraft.trim()}
+              >
+                {savingProgress ? '保存中...' : '保存'}
               </button>
             </div>
           </form>

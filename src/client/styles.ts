@@ -784,6 +784,33 @@ const CSS_TEXT = `
 .hpw-proj-tag { font-size: 10.5px; padding: 2px 7px; border-radius: 999px; background: var(--hpw-bg-primary); border: 1px solid var(--hpw-border-primary); color: var(--hpw-text-secondary); white-space: nowrap; }
 .hpw-task-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .hpw-task-time { font-size: 11px; color: var(--hpw-text-tertiary); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hpw-task-progress {
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+}
+.hpw-task-progress.is-editable {
+  color: var(--hpw-brand-hover);
+  background: var(--hpw-brand-soft);
+  border-color: rgba(99, 102, 241, 0.28);
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+.hpw-task-progress.is-editable:hover,
+.hpw-task-progress.is-editable.is-editing {
+  border-color: rgba(99, 102, 241, 0.5);
+  color: var(--hpw-brand-primary);
+}
+.hpw-task-progress.is-done {
+  color: var(--hpw-text-tertiary);
+  border-color: var(--hpw-border-subtle);
+}
+.hpw-task-progress-input { width: 64px; }
+.hpw-task-progress-suffix { font-size: 12px; color: var(--hpw-text-tertiary); margin-left: -4px; }
 .hpw-task-time.is-editable {
   border: 1px solid transparent;
   background: transparent;
