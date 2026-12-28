@@ -1,7 +1,13 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import type { TaskCategory, WorkspaceData, WorkspaceSettings, WorkspaceStore } from './types.js';
+import type {
+  Task,
+  TaskCategory,
+  WorkspaceData,
+  WorkspaceSettings,
+  WorkspaceStore,
+} from './types.js';
 
 const MAX_DAILY_BACKUPS = 30;
 
@@ -38,6 +44,17 @@ function formatLocalDate(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+/** 旧数据没有 progress 字段：按完成状态补 0/100，并把越界值夹到 0-100。 */
+function normalizeTaskProgress(task: Task): Task {
+  const raw = (task as Task & { progress?: unknown }).progress;
+  const numeric = typeof raw === 'number' ? raw : Number(raw);
+  let progress = Number.isFinite(numeric) ? Math.round(numeric) : NaN;
+  if (!Number.isFinite(progress)) progress = task.done ? 100 : 0;
+  progress = Math.min(100, Math.max(0, progress));
+  if (task.done) progress = 100;
+  return progress === task.progress ? task : { ...task, progress };
+}
+
 function validateWorkspaceData(raw: unknown): WorkspaceData {
   if (!raw || typeof raw !== 'object') {
     throw new Error('Invalid workspace data: expected object');
@@ -69,11 +86,13 @@ function validateWorkspaceData(raw: unknown): WorkspaceData {
     }
   }
 
+  const tasks = (obj.tasks as Task[]).map(normalizeTaskProgress);
+
   return {
     schemaVersion: 1,
     categories,
     projects: obj.projects as WorkspaceData['projects'],
-    tasks: obj.tasks as WorkspaceData['tasks'],
+    tasks,
     reports: reports as WorkspaceData['reports'],
     settings,
   };

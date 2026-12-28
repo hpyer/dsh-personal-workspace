@@ -33,6 +33,8 @@ export interface Task {
   note?: string;
   category?: string;
   done: boolean;
+  /** 完成进度（0-100 的整数）；新建为 0，完成为 100 */
+  progress: number;
   createdAt: string;
   completedAt?: string;
   deletedAt?: string;
