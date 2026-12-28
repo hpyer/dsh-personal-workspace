@@ -68,6 +68,7 @@ dsh plugin --profile web remove @hpyer/dsh-personal-workspace
   - 支持开关控制：`仅我的提交`、`剔除规范前缀`（自动清理 `feat(scope):` 等并匹配任务分类）、`正文存为备注`（自动过滤 `Signed-off-by` 等 git trailer）；
   - 导入的任务自动标记为已完成，完成时间取 commit 原始提交时间，并按 `projectId + sourceCommitHash` 幂等去重。
 - **低摩擦任务流与备注编辑**：快速录入支持自定义任务分类，每条任务支持行内展开编辑多行备注（`Cmd/Ctrl + Enter` 快速保存、`Esc` 取消、支持清空）。
+- **任务完成进度**：每条任务带 `0-100%` 完成进度（新建默认 `0%`，标记完成自动置 `100%`，取消完成回到 `0%`），可点击任务行的百分比胶囊行内修改（含 `0/25/50/75/100` 快捷键）；模型工具同样支持读取与写入 `progress`。
 - **报告归档与逐级聚合（Roll-up）**：支持在线预览、编辑并保存日报/周报/月报/季报/半年报/年报快照；生成高周期报告时自动引用已归档下级报告并自动补充未归档任务。
 - **双端协同**：既可在 Web 侧边栏「我的工作台」操作，也可在对话（Web / CLI）中直接调用 `hpyer_pw_*` 系列模型工具（详见 [模型工具使用说明](#模型工具使用说明)）。
 - **安全本地存储**：默认存储于 `~/.dsh-personal-workspace/workspace.json`，采用原子落盘（`fsync` + `rename`）、内存串行写队列、`.bak` 与最近 30 天按天快照备份（目录 `0o700`、文件 `0o600`）。
@@ -84,9 +85,9 @@ dsh plugin --profile web remove @hpyer/dsh-personal-workspace
 | --- | --- | --- | --- |
 | `hpyer_pw_list_projects` | 查看项目列表与任务统计 | `status?`: `'active' \| 'paused' \| 'done'`<br>`includeTasks?`: `boolean`<br>`includeDoneTasks?`: `boolean` | 默认返回各项目的待办/已完成计数；设置 `includeTasks: true` 返回未完成待办明细，设置 `includeDoneTasks: true` 返回已完成任务明细（均含 `taskId` 与 `note`）。 |
 | `hpyer_pw_create_project` | 创建新项目 | `name` *(必填)*: `string`<br>`repoPath?`: `string` | 创建后默认状态为 `active`，可选绑定本地 Git 仓库路径。 |
-| `hpyer_pw_add_task` | 在指定项目下添加待办任务 | `projectId` *(必填)*: `string`<br>`title` *(必填)*: `string`<br>`category?`: `string`<br>`note?`: `string`<br>`createdAt?`: `string` | `projectId` 可由模型先查列表获取；`category` 支持自定义分类名（如 `迭代开发`、`文档编写`、`需求调研`、`日常运维`）；`note` 支持多行备注；`createdAt` 传 ISO 8601 时间（如 `2026-12-28T14:18:00+08:00`）可指定开始时间，不传则取当前时间。 |
-| `hpyer_pw_update_task` | 修改任务备注、标题、分类或开始时间 | `taskId` *(必填)*: `string`<br>`title?`: `string`<br>`category?`: `string`<br>`note?`: `string`<br>`appendNote?`: `boolean`<br>`createdAt?`: `string` | 待办与已完成任务均支持修改；`note` 传空字符串 `""` 可清空备注，设置 `appendNote: true` 可在原备注后换行追加；`createdAt` 传 ISO 8601 时间可修正开始时间（影响耗时统计）。 |
-| `hpyer_pw_complete_task` | 标记任务为已完成 | `taskId` *(必填)*: `string`<br>`note?`: `string`<br>`appendNote?`: `boolean` | 自动写入完成时间戳（`completedAt`），计入对应周期报告；可选在完成时同步设置、覆盖、追加或清空备注。 |
+| `hpyer_pw_add_task` | 在指定项目下添加待办任务 | `projectId` *(必填)*: `string`<br>`title` *(必填)*: `string`<br>`category?`: `string`<br>`note?`: `string`<br>`createdAt?`: `string`<br>`progress?`: `integer` | `projectId` 可由模型先查列表获取；`category` 支持自定义分类名（如 `迭代开发`、`文档编写`、`需求调研`、`日常运维`）；`note` 支持多行备注；`createdAt` 传 ISO 8601 时间（如 `2026-12-28T14:18:00+08:00`）可指定开始时间，不传则取当前时间；`progress` 为 0-100 的整数，默认 0。 |
+| `hpyer_pw_update_task` | 修改任务备注、标题、分类、开始时间或完成进度 | `taskId` *(必填)*: `string`<br>`title?`: `string`<br>`category?`: `string`<br>`note?`: `string`<br>`appendNote?`: `boolean`<br>`createdAt?`: `string`<br>`progress?`: `integer` | 待办与已完成任务均支持修改；`note` 传空字符串 `""` 可清空备注，设置 `appendNote: true` 可在原备注后换行追加；`createdAt` 传 ISO 8601 时间可修正开始时间（影响耗时统计）；`progress` 为 0-100 的整数。 |
+| `hpyer_pw_complete_task` | 标记任务为已完成 | `taskId` *(必填)*: `string`<br>`note?`: `string`<br>`appendNote?`: `boolean` | 自动写入完成时间戳（`completedAt`）并把进度置为 `100%`，计入对应周期报告；可选在完成时同步设置、覆盖、追加或清空备注。 |
 | `hpyer_pw_generate_report` | 生成 Markdown 周期报告 | `period?`: `'day' \| 'week' \| 'month' \| 'quarter' \| 'half_year' \| 'year'`（默认 `day`）<br>`saveArchive?`: `boolean` | 统计「周期起始 00:00 → 当前时刻」；高周期自动聚合同期已归档下级报告并补齐未归档任务；设置 `saveArchive: true` 可同步保存/更新到报告库。 |
 
 ### 常见对话示例
