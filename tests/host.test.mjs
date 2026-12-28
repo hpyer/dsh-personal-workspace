@@ -762,6 +762,24 @@ test('HTTP routes support reading git commits, deduplicated batch import, and ed
     });
     assert.equal(cleared.data.task.note, undefined);
 
+    // 4.0 已录入任务重新选择分类（含清除分类；历史任务保留分类名称快照的语义不变）
+    const recategorized = await invokeRoute(
+      'POST',
+      '/hpyer-personal-workspace/api/task-update',
+      { id: targetTask.id, category: '  线上排查  ' },
+    );
+    assert.equal(recategorized.statusCode, 200);
+    assert.equal(recategorized.data.task.category, '线上排查');
+    assert.equal(recategorized.data.task.note, undefined);
+
+    const categoryCleared = await invokeRoute(
+      'POST',
+      '/hpyer-personal-workspace/api/task-update',
+      { id: targetTask.id, category: '' },
+    );
+    assert.equal(categoryCleared.statusCode, 200);
+    assert.equal(categoryCleared.data.task.category, undefined);
+
     // 4.1 修改待办任务开始时间（校验合法 ISO 与非法格式拦截）
     const todoTask = (
       await invokeRoute('POST', '/hpyer-personal-workspace/api/tasks', {
