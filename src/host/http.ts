@@ -44,6 +44,21 @@ const VALID_AI_STYLES: readonly AiOptimizeStyle[] = [
   'executive',
 ];
 
+function parseProgressInput(raw: unknown): number {
+  if (typeof raw === 'string' && raw.trim() === '') {
+    throw new HttpError(400, '进度不能为空');
+  }
+  const value = typeof raw === 'number' ? raw : Number(String(raw ?? '').trim());
+  if (!Number.isFinite(value)) {
+    throw new HttpError(400, '进度必须是 0-100 的整数');
+  }
+  const rounded = Math.round(value);
+  if (rounded < 0 || rounded > 100) {
+    throw new HttpError(400, '进度必须在 0-100 之间');
+  }
+  return rounded;
+}
+
 export interface WebServerService {
   register(route: {
     kind: 'exact' | 'prefix';
@@ -404,11 +419,13 @@ export function registerWorkspaceRoutes(
       title?: string;
       category?: string;
       note?: string;
+      progress?: number;
     }>(req);
     const projectId = String(body.projectId ?? '').trim();
     const title = String(body.title ?? '').trim();
     const category = body.category ? String(body.category).trim() : undefined;
     const note = body.note ? String(body.note).trim() : undefined;
+    const progress = body.progress !== undefined ? parseProgressInput(body.progress) : 0;
     if (!projectId || !title) {
       throw new HttpError(400, 'projectId 和 title 不能为空');
     }
@@ -424,6 +441,7 @@ export function registerWorkspaceRoutes(
         note: note || undefined,
         category: category || undefined,
         done: false,
+        progress,
         createdAt: new Date().toISOString(),
       };
       data.tasks.unshift(task);
@@ -440,6 +458,7 @@ export function registerWorkspaceRoutes(
       note?: string;
       category?: string;
       createdAt?: string;
+      progress?: number;
     }>(req);
     const id = String(body.id ?? '').trim();
     if (!id) throw new HttpError(400, 'Missing task id');
@@ -469,6 +488,9 @@ export function registerWorkspaceRoutes(
         }
         task.createdAt = parsed.toISOString();
       }
+      if (body.progress !== undefined) {
+        task.progress = parseProgressInput(body.progress);
+      }
       return task;
     });
     sendJson(res, 200, { task: result });
@@ -483,6 +505,7 @@ export function registerWorkspaceRoutes(
       const task = data.tasks.find((t) => t.id === id && !t.deletedAt);
       if (!task) throw new HttpError(404, '任务不存在');
       task.done = true;
+      task.progress = 100;
       task.completedAt = task.completedAt || new Date().toISOString();
       return task;
     });
@@ -497,6 +520,7 @@ export function registerWorkspaceRoutes(
       const task = data.tasks.find((t) => t.id === id && !t.deletedAt);
       if (!task) throw new HttpError(404, '任务不存在');
       task.done = false;
+      task.progress = 0;
       task.completedAt = undefined;
       return task;
     });
@@ -828,6 +852,7 @@ export function registerWorkspaceRoutes(
           note: item.note ? String(item.note).trim() || undefined : undefined,
           category: item.category ? String(item.category).trim() || undefined : undefined,
           done: true,
+          progress: 100,
           createdAt: isoTime,
           completedAt: isoTime,
           sourceCommitHash: hash || undefined,
