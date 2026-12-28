@@ -116,6 +116,23 @@ function formatNoteLines(note: unknown, indent = '    '): string[] {
   );
 }
 
+function parseStartTime(raw: unknown): string {
+  const text = String(raw ?? '').trim();
+  if (!text) throw new Error('开始时间不能为空');
+  const parsed = new Date(text);
+  if (Number.isNaN(parsed.getTime())) {
+    throw new Error('开始时间格式无效，请使用 ISO 8601（如 2026-12-28T14:18:00+08:00）');
+  }
+  return parsed.toISOString();
+}
+
+function formatStartTime(iso: string): string {
+  const parsed = new Date(iso);
+  return Number.isNaN(parsed.getTime())
+    ? iso
+    : parsed.toLocaleString('zh-CN', { hour12: false });
+}
+
 const PROJECT_SCHEMA: JsonSchemaNode = {
   type: 'object',
   properties: {
@@ -336,9 +353,11 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
     title: string;
     category?: string;
     note?: string;
+    createdAt?: string;
   }> = {
     name: 'hpyer_pw_add_task',
-    description: '在指定项目下添加一条待办任务（可指定任务分类名称与多行备注说明）。',
+    description:
+      '在指定项目下添加一条待办任务（可指定任务分类名称、多行备注说明与开始时间）。',
     parameters: {
       type: 'object',
       properties: {
@@ -346,6 +365,11 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
         title: { type: 'string', description: '任务标题' },
         category: { type: 'string', description: '可选，任务分类名称（如：迭代开发、文档编写、需求调研、日常运维）' },
         note: { type: 'string', description: '可选，任务备注说明（支持多行文本，用于记录细节、背景或进展）' },
+        createdAt: {
+          type: 'string',
+          description:
+            '可选，任务开始时间（ISO 8601，如 2026-12-28T14:18:00+08:00）；不传则使用当前时间',
+        },
       },
       required: ['projectId', 'title'],
       additionalProperties: false,
@@ -365,6 +389,7 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
         const cat = res.task.category ? ` [${res.task.category}]` : '';
         const lines = [
           `已向「${res.projectName}」添加任务：${res.task.title}${cat} (id: ${res.task.id})`,
+          `开始时间: ${formatStartTime(res.task.createdAt)}`,
           ...formatNoteLines(res.task.note, ''),
         ];
         return [{ type: 'text', text: lines.join('\n') }];
@@ -376,6 +401,8 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
       const title = String(args?.title ?? '').trim();
       const category = args?.category ? String(args.category).trim() : undefined;
       const note = args?.note !== undefined ? applyNoteUpdate(undefined, args.note, false) : undefined;
+      const createdAt =
+        args?.createdAt !== undefined ? parseStartTime(args.createdAt) : new Date().toISOString();
       if (!projectId || !title) {
         throw new Error('projectId 和 title 均为必填项');
       }
@@ -393,7 +420,7 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
           category: category || undefined,
           note,
           done: false,
-          createdAt: new Date().toISOString(),
+          createdAt,
         };
         data.tasks.unshift(task);
         return { task: serializeTask(task), projectName: proj.name };
@@ -408,10 +435,11 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
     category?: string;
     note?: string;
     appendNote?: boolean;
+    createdAt?: string;
   }> = {
     name: 'hpyer_pw_update_task',
     description:
-      '修改指定任务的备注、标题或分类（待办任务与已完成任务均支持修改；note 传空字符串可清空备注，设置 appendNote: true 可在原备注后追加）。',
+      '修改指定任务的备注、标题、分类或开始时间（待办任务与已完成任务均支持修改；note 传空字符串可清空备注，设置 appendNote: true 可在原备注后追加）。',
     parameters: {
       type: 'object',
       properties: {
@@ -429,6 +457,11 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
           type: 'boolean',
           description: '可选，设为 true 时将 note 追加到原有备注末尾（换行分隔），而不是覆盖原备注',
         },
+        createdAt: {
+          type: 'string',
+          description:
+            '可选，修正任务开始时间（ISO 8601，如 2026-12-28T14:18:00+08:00），用于对齐真实开始时刻',
+        },
       },
       required: ['taskId'],
       additionalProperties: false,
@@ -442,11 +475,14 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
         required: ['task'],
         additionalProperties: false,
       },
-      render: (_args, value) => {
+      render: (args, value) => {
         const { task } = value as { task: Task };
         const cat = task.category ? ` [${task.category}]` : '';
         const lines = [
           `已更新任务：${task.title}${cat} (id: ${task.id})`,
+          ...(args.createdAt !== undefined
+            ? [`开始时间: ${formatStartTime(task.createdAt)}`]
+            : []),
           ...(task.note ? formatNoteLines(task.note, '') : ['备注: （无）']),
         ];
         return [{ type: 'text', text: lines.join('\n') }];
@@ -459,9 +495,10 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
       if (
         args?.title === undefined &&
         args?.category === undefined &&
-        args?.note === undefined
+        args?.note === undefined &&
+        args?.createdAt === undefined
       ) {
-        throw new Error('请至少提供 title、category 或 note 中的一个待更新字段');
+        throw new Error('请至少提供 title、category、note 或 createdAt 中的一个待更新字段');
       }
 
       const { result } = await store.mutate((data) => {
@@ -480,6 +517,9 @@ export function createWorkspaceTools(store: WorkspaceStore): Array<DshToolDefini
         }
         if (args.note !== undefined) {
           task.note = applyNoteUpdate(task.note, args.note, Boolean(args.appendNote));
+        }
+        if (args.createdAt !== undefined) {
+          task.createdAt = parseStartTime(args.createdAt);
         }
         return serializeTask(task);
       });

@@ -201,6 +201,79 @@ test('Host apply registers 6 hpyer_pw_* tools and persists safely with backups',
   }
 });
 
+test('Model tools can set a task start time (createdAt)', async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'hpw-time-test-'));
+  const dataFile = path.join(tmpDir, 'workspace.json');
+
+  try {
+    const hostMod = await import('../dist/host/index.js');
+    const tools = new Map();
+    const fakeCtx = {
+      tools: {
+        register(tool) {
+          tools.set(tool.name, tool);
+          return () => tools.delete(tool.name);
+        },
+      },
+      effect(fn) {
+        fn();
+      },
+      inject() {
+        // CLI 模式无 webServer
+      },
+    };
+
+    hostMod.apply(fakeCtx, { dataFile });
+
+    const proj = await tools.get('hpyer_pw_create_project').execute({ name: '时间测试项目' });
+
+    const createdArgs = {
+      projectId: proj.project.id,
+      title: '指定开始时间的任务',
+      createdAt: '2026-12-28T14:18:00+08:00',
+    };
+    const created = await tools.get('hpyer_pw_add_task').execute(createdArgs);
+    assert.equal(created.task.createdAt, '2026-12-28T06:18:00.000Z');
+    const createdBlocks = tools.get('hpyer_pw_add_task').output.render(createdArgs, created);
+    assert.match(createdBlocks[0].text, /开始时间/);
+
+    const updateArgs = {
+      taskId: created.task.id,
+      createdAt: '2026-12-27T09:00:00+08:00',
+    };
+    const updated = await tools.get('hpyer_pw_update_task').execute(updateArgs);
+    assert.equal(updated.task.createdAt, '2026-12-27T01:00:00.000Z');
+    const updatedBlocks = tools.get('hpyer_pw_update_task').output.render(updateArgs, updated);
+    assert.match(updatedBlocks[0].text, /开始时间/);
+
+    await assert.rejects(
+      () =>
+        tools.get('hpyer_pw_add_task').execute({
+          projectId: proj.project.id,
+          title: '空时间',
+          createdAt: '  ',
+        }),
+      /开始时间不能为空/,
+    );
+    await assert.rejects(
+      () =>
+        tools.get('hpyer_pw_update_task').execute({
+          taskId: created.task.id,
+          createdAt: '不是时间',
+        }),
+      /开始时间格式无效/,
+    );
+
+    const persisted = JSON.parse(await fs.readFile(dataFile, 'utf8'));
+    assert.equal(
+      persisted.tasks.find((t) => t.id === created.task.id).createdAt,
+      '2026-12-27T01:00:00.000Z',
+    );
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
 test('HTTP routes support inspect-directory, project rename with task sync, and project soft-delete', async () => {
   const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'hpw-http-test-'));
   const dataFile = path.join(tmpDir, 'workspace.json');
