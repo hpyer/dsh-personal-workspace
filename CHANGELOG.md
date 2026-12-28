@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-28
+
+### Added
+- **Task Completion Progress (`progress`)**: Every task now carries a 0–100% completion progress (new tasks start at 0, completing sets 100, reopening returns to 0). The task row shows it as an inline percentage chip with 0/25/50/75/100 shortcuts, and the field is exposed through `hpyer_pw_add_task`, `hpyer_pw_update_task`, `hpyer_pw_list_projects`, `hpyer_pw_complete_task`, and the HTTP task APIs; tasks stored before this release are normalized on read.
+- **Start Time Support in Model Tools**: `hpyer_pw_add_task` and `hpyer_pw_update_task` accept an ISO 8601 `createdAt`, so a task's start time can be set or corrected without the UI.
+- **Host Theme Follow**: The panel follows the DSH light/dark theme through `ctx.theme` plus `theme/change` and uses host alias tokens for neutral surfaces while the panel preference is "follow system"; explicit light/dark choices still override.
+- **Localized Sidebar Title**: The sidebar entry registers its own locale namespace (`hpyer-personal-workspace`) and translates `sidebar.title` through the DSH locale service.
+
+### Changed
+- **DSH Version Requirement**: `engines.dsh` now declares only a minimum (`>=0.3.0-rc.4`) with no upper bound, matching the verified 0.3.x and 0.4.0-rc.1 runtimes; README and AGENTS were aligned.
+- **Theme Tokens**: Replaced the obsolete `--dsw-alias-bg-primary` / `text-primary` style variables with DSH 0.4 alias tokens (`bg-base`, `bg-layer-1/2`, `bg-overlay`, `label-primary`, `label-secondary`, `border-l1/l2`).
+- **WebRoute Alignment**: Route registration no longer passes the removed `method` field or the third `params` argument; a method mismatch is answered with 405 by the handler itself.
+
+### Fixed
+- **Task Start Time Not Settable by Model Tools**: Creating or updating a task through the model tools previously could not set `createdAt`; both tools now validate and persist ISO 8601 timestamps.
+- **Stale Styles After Hot Reload**: `ensureStylesInjected()` now refreshes the existing style node when the CSS text changes, so plugin HMR or upgrades no longer keep outdated rules.
+
 ## [1.3.1] - 2026-12-23
 
 ### Added
