@@ -227,3 +227,9 @@ export interface WorkspaceData {
 - 后续接入 Git 日志时，通过 `child_process.execFile('git', ['log', ...])` 传数组参数（严禁拼接 shell 字符串），按 `--since` / `--until` 提取对应项目的提交记录，并在非 Git 目录或命令失败时优雅降级。
 - **不自建 `setInterval` 调度器**。
 - 直接复用 DSH 内置的 `schedule` 服务（或用户通过 `schedule_create` 创建定时任务），在指定时间自动向会话投递指令调用 `hpyer_pw_generate_report` 并由模型总结润色，天然获得时区处理、停机补跑与历史留存能力。
+
+### 6.4 AI 优化分片并行与流式回填
+- **分片策略**：仅在 `##` / `###` 标题边界切分，保证每片从标题开始；单片段目标 1600 字符、最多 6 片，短报告（<1500 字符）仍走整篇单次调用。
+- **并发与降级**：分片并发上限 3，逐片独立超时；任一分片失败或丢失标题结构时回退该片原文，其余分片照常输出，保证整体不失败。
+- **流式回填**：新增 SSE 端点 `POST /api/report-optimize-stream`（`start` / `chunk` / `done` / `error` 事件），分片按序推送合并后的 Markdown 供抽屉实时预览；原 `POST /api/report-optimize` 保留为 JSON 回退通道。
+- **结果缓存**：按「周期 + 标题 + 风格 + 模型 + 报告内容 + 任务备注」哈希缓存 10 分钟（上限 30 条），重复点击「AI 优化」直接命中缓存。

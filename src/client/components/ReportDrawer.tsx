@@ -34,6 +34,8 @@ interface PendingOptimize {
   optimized: string;
   model: string;
   style: AiOptimizeStyle;
+  /** 流式生成中：正文仍在增长，暂不可采纳 */
+  streaming?: boolean;
 }
 
 interface DiffLine {
@@ -370,6 +372,10 @@ export const ReportDrawer: React.FC<ReportDrawerProps> = ({
   const [compareView, setCompareView] = useState<'split' | 'diff'>('split');
   const [selectedStyle, setSelectedStyle] = useState<AiOptimizeStyle>(defaultStyleForPeriod);
   const [optimizing, setOptimizing] = useState(false);
+  const [optimizeProgress, setOptimizeProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
   const [copied, setCopied] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -452,29 +458,77 @@ export const ReportDrawer: React.FC<ReportDrawerProps> = ({
     const targetStyle = styleOverride ?? selectedStyle;
     const sourceTaskIds =
       viewingRecord?.sourceTaskIds ?? generated?.allCoveredTaskIds ?? [];
+    const payload = {
+      period,
+      title: activeTitle,
+      markdown: baseMarkdown,
+      style: targetStyle,
+      sourceTaskIds: sourceTaskIds.length > 0 ? sourceTaskIds : undefined,
+    };
+
     setOptimizing(true);
+    setOptimizeProgress(null);
     try {
-      const res = await api.optimizeReport({
-        period,
-        title: activeTitle,
-        markdown: baseMarkdown,
-        style: targetStyle,
-        sourceTaskIds: sourceTaskIds.length > 0 ? sourceTaskIds : undefined,
+      let usedStyle: AiOptimizeStyle = targetStyle;
+      const done = await api.optimizeReportStream(payload, (event) => {
+        if (event.type === 'start') {
+          setOptimizeProgress({ done: 0, total: event.total });
+          return;
+        }
+        if (event.type === 'chunk') {
+          setOptimizeProgress({ done: event.index + 1, total: event.total });
+          setPendingOptimize({
+            original: baseMarkdown,
+            optimized: event.markdown,
+            model: '生成中',
+            style: targetStyle,
+            streaming: true,
+          });
+        }
       });
-      const usedStyle = res.style ?? targetStyle;
+      usedStyle = done.style ?? targetStyle;
       setPendingOptimize({
         original: baseMarkdown,
-        optimized: res.markdown,
-        model: res.model,
+        optimized: done.markdown,
+        model: done.model,
         style: usedStyle,
+        streaming: false,
       });
+      const modeText =
+        done.mode === 'chunked'
+          ? `分 ${done.chunkCount} 段并行生成${done.degradedCount > 0 ? `（${done.degradedCount} 段回退原文）` : ''}`
+          : '整篇生成';
       onToast(
-        `已按「${AI_STYLE_LABELS[usedStyle]}」生成 AI 优化结果（${res.model}），请对比后决定是否采纳`,
+        `已按「${AI_STYLE_LABELS[usedStyle]}」完成 AI 优化（${done.model} · ${modeText}），请对比后决定是否采纳`,
       );
-    } catch (err) {
-      onToast(err instanceof Error ? err.message : 'AI 优化失败');
+    } catch (streamErr) {
+      // 流式通道不可用时回退到普通接口，保证功能可用
+      try {
+        const res = await api.optimizeReport(payload);
+        const usedStyle = res.style ?? targetStyle;
+        setPendingOptimize({
+          original: baseMarkdown,
+          optimized: res.markdown,
+          model: res.model,
+          style: usedStyle,
+          streaming: false,
+        });
+        onToast(
+          `已按「${AI_STYLE_LABELS[usedStyle]}」生成 AI 优化结果（${res.model}），请对比后决定是否采纳`,
+        );
+      } catch (err) {
+        setPendingOptimize(null);
+        onToast(
+          err instanceof Error
+            ? err.message
+            : streamErr instanceof Error
+              ? streamErr.message
+              : 'AI 优化失败',
+        );
+      }
     } finally {
       setOptimizing(false);
+      setOptimizeProgress(null);
     }
   };
 
@@ -584,6 +638,11 @@ export const ReportDrawer: React.FC<ReportDrawerProps> = ({
                 </button>
               </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                {optimizeProgress ? (
+                  <span className="hpw-diff-stats">
+                    ✨ {optimizeProgress.done}/{optimizeProgress.total} 段
+                  </span>
+                ) : null}
                 <span className="hpw-diff-stats" data-tip={`模型：${pendingOptimize.model}`}>
                   <span className="is-add">+{diffStats.added}</span>
                   <span className="is-del">-{diffStats.removed}</span>
@@ -706,7 +765,9 @@ export const ReportDrawer: React.FC<ReportDrawerProps> = ({
                   <div className="hpw-compare-col-head">
                     <span>✨ AI 优化结果</span>
                     <span className="hpw-compare-badge is-brand">
-                      {pendingOptimize.model} · {AI_STYLE_LABELS[pendingOptimize.style]}
+                      {pendingOptimize.streaming
+                        ? `生成中 ${optimizeProgress?.done ?? 0}/${optimizeProgress?.total ?? 0} 段`
+                        : `${pendingOptimize.model} · ${AI_STYLE_LABELS[pendingOptimize.style]}`}
                     </span>
                   </div>
                   <div className="hpw-compare-col-body">

@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { inspectLocalDirectory } from './directory.js';
@@ -14,6 +15,7 @@ import {
   optimizeReportWithLlm,
   type AiRuntimeHolder,
   type TaskNoteContext,
+  type OptimizeReportResult,
 } from './reportOptimize.js';
 import type {
   AiOptimizeStyle,
@@ -124,6 +126,170 @@ function sendJson(res: ServerResponse, statusCode: number, payload: unknown): vo
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.end(JSON.stringify(payload));
+}
+
+interface OptimizeRequestBody {
+  period?: ReportPeriod;
+  title?: string;
+  markdown?: string;
+  style?: AiOptimizeStyle;
+  sourceTaskIds?: string[];
+}
+
+interface OptimizePlan {
+  period: ReportPeriod;
+  title: string;
+  markdown: string;
+  style: AiOptimizeStyle;
+  overrideModel?: { provider?: string; model?: string };
+  customPrompt?: string;
+  taskNotes: TaskNoteContext[];
+  cacheKey: string;
+}
+
+const OPTIMIZE_CACHE_TTL_MS = 10 * 60_000;
+const OPTIMIZE_CACHE_MAX_ENTRIES = 30;
+const optimizeResultCache = new Map<
+  string,
+  { result: OptimizeReportResult; expiresAt: number }
+>();
+
+function buildOptimizeCacheKey(input: {
+  period: ReportPeriod;
+  title: string;
+  markdown: string;
+  style: AiOptimizeStyle;
+  overrideModel?: { provider?: string; model?: string };
+  customPrompt?: string;
+  taskNotes: TaskNoteContext[];
+}): string {
+  const hash = createHash('sha1');
+  hash.update(
+    JSON.stringify([
+      input.period,
+      input.title,
+      input.style,
+      input.overrideModel ?? null,
+      input.customPrompt ?? '',
+      input.markdown,
+      input.taskNotes,
+    ]),
+  );
+  return hash.digest('hex');
+}
+
+function readOptimizeCache(key: string): OptimizeReportResult | undefined {
+  const entry = optimizeResultCache.get(key);
+  if (!entry) return undefined;
+  if (Date.now() >= entry.expiresAt) {
+    optimizeResultCache.delete(key);
+    return undefined;
+  }
+  return entry.result;
+}
+
+function writeOptimizeCache(key: string, result: OptimizeReportResult): void {
+  if (optimizeResultCache.size >= OPTIMIZE_CACHE_MAX_ENTRIES) {
+    const oldestKey = optimizeResultCache.keys().next().value;
+    if (oldestKey) optimizeResultCache.delete(oldestKey);
+  }
+  optimizeResultCache.set(key, {
+    result,
+    expiresAt: Date.now() + OPTIMIZE_CACHE_TTL_MS,
+  });
+}
+
+function sendSse(res: ServerResponse, payload: unknown): void {
+  const target = res as ServerResponse & { destroyed?: boolean };
+  if (target.writableEnded || target.destroyed) return;
+  try {
+    res.write(`data: ${JSON.stringify(payload)}\n\n`);
+  } catch {
+    // 客户端已断开：忽略写入失败，由上层 AbortController 终止模型调用
+  }
+}
+
+async function buildOptimizePlan(
+  store: WorkspaceStore,
+  body: OptimizeRequestBody,
+): Promise<OptimizePlan> {
+  const period: ReportPeriod =
+    body.period && VALID_PERIODS.includes(body.period) ? body.period : 'day';
+  const title = String(body.title ?? '').trim() || '工作报告';
+  const markdown = String(body.markdown ?? '');
+  const data = await store.read();
+  const settings = data.settings ?? {};
+  const useCustom =
+    settings.aiModelMode === 'custom' &&
+    Boolean(settings.aiCustomProvider?.trim()) &&
+    Boolean(settings.aiCustomModel?.trim());
+
+  const requestStyle =
+    body.style && VALID_AI_STYLES.includes(body.style) ? body.style : undefined;
+  const periodStyle =
+    settings.aiPeriodStyles?.[period] &&
+    VALID_AI_STYLES.includes(settings.aiPeriodStyles[period]!)
+      ? settings.aiPeriodStyles[period]
+      : undefined;
+  const style: AiOptimizeStyle =
+    requestStyle ?? periodStyle ?? settings.aiOptimizeStyle ?? 'balanced';
+
+  const projectNameMap = new Map<string, string>();
+  for (const project of data.projects) {
+    projectNameMap.set(project.id, project.name);
+  }
+
+  const explicitIds = Array.isArray(body.sourceTaskIds)
+    ? new Set(body.sourceTaskIds.map((id) => String(id).trim()).filter(Boolean))
+    : null;
+
+  const now = new Date();
+  const rangeStartMs = getStartOfPeriod(period, now, settings.weekStartDay).getTime();
+  const rangeEndMs = now.getTime();
+
+  const matchedTasks = data.tasks.filter((task) => {
+    if (task.deletedAt || !task.note?.trim()) return false;
+    if (explicitIds && explicitIds.size > 0) {
+      return explicitIds.has(task.id);
+    }
+    if (!task.done || !task.completedAt) return false;
+    const ts = new Date(task.completedAt).getTime();
+    return ts >= rangeStartMs && ts <= rangeEndMs;
+  });
+
+  const taskNotes: TaskNoteContext[] = matchedTasks.map((task) => ({
+    projectName:
+      task.projectName || projectNameMap.get(task.projectId) || '未分类项目',
+    title: task.title,
+    category: task.category,
+    note: task.note!,
+  }));
+
+  const overrideModel = useCustom
+    ? {
+        provider: settings.aiCustomProvider,
+        model: settings.aiCustomModel,
+      }
+    : undefined;
+
+  return {
+    period,
+    title,
+    markdown,
+    style,
+    overrideModel,
+    customPrompt: settings.aiCustomPrompt,
+    taskNotes,
+    cacheKey: buildOptimizeCacheKey({
+      period,
+      title,
+      markdown,
+      style,
+      overrideModel,
+      customPrompt: settings.aiCustomPrompt,
+      taskNotes,
+    }),
+  };
 }
 
 export function registerWorkspaceRoutes(
@@ -661,90 +827,102 @@ export function registerWorkspaceRoutes(
     sendJson(res, 200, { ok: true });
   });
 
-  // 8.1 AI 一键优化报告（基于 DSH ctx.llm + ctx.agentDefaultModel 旁路一次性调用）
+  // 8.1 AI 一键优化报告（单次请求，兼容缓存；流式场景请用 8.2）
   mount('POST', '/api/report-optimize', async (req, res) => {
-    const body = await readJsonBody<{
-      period?: ReportPeriod;
-      title?: string;
-      markdown?: string;
-      style?: AiOptimizeStyle;
-      sourceTaskIds?: string[];
-    }>(req);
-    const period: ReportPeriod = body.period && VALID_PERIODS.includes(body.period)
-      ? body.period
-      : 'day';
-    const title = String(body.title ?? '').trim() || '工作报告';
-    const markdown = String(body.markdown ?? '');
-
+    const body = await readJsonBody<OptimizeRequestBody>(req);
     if (!aiRuntime?.llm) {
       throw new HttpError(
         503,
         '当前 DSH 环境未提供模型推理服务（ctx.llm），暂不支持 AI 一键优化',
       );
     }
+    const plan = await buildOptimizePlan(store, body);
 
-    const data = await store.read();
-    const settings = data.settings ?? {};
-    const useCustom =
-      settings.aiModelMode === 'custom' &&
-      Boolean(settings.aiCustomProvider?.trim()) &&
-      Boolean(settings.aiCustomModel?.trim());
-
-    const requestStyle =
-      body.style && VALID_AI_STYLES.includes(body.style) ? body.style : undefined;
-    const periodStyle =
-      settings.aiPeriodStyles?.[period] &&
-      VALID_AI_STYLES.includes(settings.aiPeriodStyles[period]!)
-        ? settings.aiPeriodStyles[period]
-        : undefined;
-    const effectiveStyle: AiOptimizeStyle =
-      requestStyle ?? periodStyle ?? settings.aiOptimizeStyle ?? 'balanced';
-
-    const projectNameMap = new Map<string, string>();
-    for (const p of data.projects) {
-      projectNameMap.set(p.id, p.name);
+    const cached = readOptimizeCache(plan.cacheKey);
+    if (cached) {
+      sendJson(res, 200, { ...cached, style: plan.style, cached: true });
+      return;
     }
 
-    const explicitIds = Array.isArray(body.sourceTaskIds)
-      ? new Set(body.sourceTaskIds.map((id) => String(id).trim()).filter(Boolean))
-      : null;
-
-    const now = new Date();
-    const rangeStartMs = getStartOfPeriod(period, now, settings.weekStartDay).getTime();
-    const rangeEndMs = now.getTime();
-
-    const matchedTasks = data.tasks.filter((t) => {
-      if (t.deletedAt || !t.note?.trim()) return false;
-      if (explicitIds && explicitIds.size > 0) {
-        return explicitIds.has(t.id);
-      }
-      if (!t.done || !t.completedAt) return false;
-      const ts = new Date(t.completedAt).getTime();
-      return ts >= rangeStartMs && ts <= rangeEndMs;
-    });
-
-    const taskNotes: TaskNoteContext[] = matchedTasks.map((t) => ({
-      projectName: t.projectName || projectNameMap.get(t.projectId) || '未分类项目',
-      title: t.title,
-      category: t.category,
-      note: t.note!,
-    }));
-
     const result = await optimizeReportWithLlm(aiRuntime, {
-      period,
-      title,
-      markdown,
-      overrideModel: useCustom
-        ? {
-            provider: settings.aiCustomProvider,
-            model: settings.aiCustomModel,
-          }
-        : undefined,
-      style: effectiveStyle,
-      customPrompt: settings.aiCustomPrompt,
-      taskNotes,
+      period: plan.period,
+      title: plan.title,
+      markdown: plan.markdown,
+      overrideModel: plan.overrideModel,
+      style: plan.style,
+      customPrompt: plan.customPrompt,
+      taskNotes: plan.taskNotes,
     });
-    sendJson(res, 200, { ...result, style: effectiveStyle });
+    writeOptimizeCache(plan.cacheKey, result);
+    sendJson(res, 200, { ...result, style: plan.style, cached: false });
+  });
+
+  // 8.2 AI 流式优化报告（SSE）：分片完成即推送，客户端可边生成边预览
+  mount('POST', '/api/report-optimize-stream', async (req, res) => {
+    const body = await readJsonBody<OptimizeRequestBody>(req);
+    if (!aiRuntime?.llm) {
+      throw new HttpError(
+        503,
+        '当前 DSH 环境未提供模型推理服务（ctx.llm），暂不支持 AI 一键优化',
+      );
+    }
+    const plan = await buildOptimizePlan(store, body);
+
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+
+    const ctrl = new AbortController();
+    const onClose = () => {
+      if (!res.writableEnded) ctrl.abort();
+    };
+    if (typeof res.on === 'function') res.on('close', onClose);
+
+    const cached = readOptimizeCache(plan.cacheKey);
+    if (cached) {
+      sendSse(res, {
+        type: 'start',
+        mode: cached.mode,
+        total: cached.chunkCount,
+        cached: true,
+      });
+      sendSse(res, { type: 'done', ...cached, style: plan.style, cached: true });
+      res.end();
+      return;
+    }
+
+    try {
+      const result = await optimizeReportWithLlm(aiRuntime, {
+        period: plan.period,
+        title: plan.title,
+        markdown: plan.markdown,
+        overrideModel: plan.overrideModel,
+        style: plan.style,
+        customPrompt: plan.customPrompt,
+        taskNotes: plan.taskNotes,
+        signal: ctrl.signal,
+        onStart: (info) => sendSse(res, { type: 'start', ...info, cached: false }),
+        onChunk: (progress) =>
+          sendSse(res, {
+            type: 'chunk',
+            index: progress.index,
+            total: progress.total,
+            markdown: progress.markdown,
+          }),
+      });
+      writeOptimizeCache(plan.cacheKey, result);
+      sendSse(res, { type: 'done', ...result, style: plan.style, cached: false });
+      res.end();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'AI 优化失败';
+      if (!res.writableEnded) {
+        sendSse(res, { type: 'error', error: message });
+        res.end();
+      }
+    }
   });
 
   // 9. 调用系统原生目录选择对话框（macOS osascript）

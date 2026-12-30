@@ -33,6 +33,90 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return data;
 }
 
+
+export interface OptimizeDoneEvent {
+  type: 'done';
+  markdown: string;
+  provider: string;
+  model: string;
+  style?: AiOptimizeStyle;
+  mode: 'single' | 'chunked';
+  chunkCount: number;
+  degradedCount: number;
+  cached?: boolean;
+}
+
+export type OptimizeStreamEvent =
+  | { type: 'start'; mode: 'single' | 'chunked'; total: number; cached?: boolean }
+  | { type: 'chunk'; index: number; total: number; markdown: string }
+  | OptimizeDoneEvent
+  | { type: 'error'; error: string };
+
+async function streamOptimizeReport(
+  payload: {
+    period: ReportPeriod;
+    title: string;
+    markdown: string;
+    style?: AiOptimizeStyle;
+    sourceTaskIds?: string[];
+  },
+  onEvent: (event: OptimizeStreamEvent) => void,
+): Promise<OptimizeDoneEvent> {
+  const res = await fetch(`${API_BASE}/report-optimize-stream`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) {
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    throw new Error(data.error || `Request failed (${res.status}: POST /report-optimize-stream)`);
+  }
+
+  const reader = res.body?.getReader();
+  if (!reader) throw new Error('当前浏览器不支持流式响应');
+
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let doneEvent: OptimizeDoneEvent | null = null;
+  let streamError: Error | null = null;
+
+  const handleBlock = (block: string) => {
+    const dataLine = block
+      .split('\n')
+      .find((line) => line.startsWith('data:'));
+    if (!dataLine) return;
+    let event: OptimizeStreamEvent;
+    try {
+      event = JSON.parse(dataLine.slice(5).trim()) as OptimizeStreamEvent;
+    } catch {
+      return;
+    }
+    onEvent(event);
+    if (event.type === 'done') doneEvent = event;
+    else if (event.type === 'error') streamError = new Error(event.error);
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let separator = buffer.indexOf('\n\n');
+    while (separator >= 0) {
+      const block = buffer.slice(0, separator);
+      buffer = buffer.slice(separator + 2);
+      handleBlock(block);
+      separator = buffer.indexOf('\n\n');
+    }
+  }
+  if (buffer.trim()) handleBlock(buffer);
+
+  if (streamError) throw streamError;
+  if (!doneEvent) throw new Error('AI 优化连接中断，请重试');
+  return doneEvent;
+}
+
 export const api = {
   getState: () => request<WorkspaceState>('/state'),
 
@@ -160,6 +244,8 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ id }),
     }),
+
+  optimizeReportStream: streamOptimizeReport,
 
   optimizeReport: (payload: {
     period: ReportPeriod;
