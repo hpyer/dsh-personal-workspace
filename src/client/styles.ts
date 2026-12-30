@@ -955,6 +955,17 @@ const CSS_TEXT = `
 .hpw-modal-foot { padding: 12px 18px; border-top: 1px solid var(--hpw-border-subtle); display: flex; justify-content: flex-end; gap: 8px; background: var(--hpw-bg-primary); }
 .hpw-field { display: flex; flex-direction: column; gap: 6px; }
 .hpw-field label { font-size: 12px; font-weight: 600; color: var(--hpw-text-secondary); }
+.hpw-field-label-row { display: flex; align-items: center; gap: 6px; }
+.hpw-help-tip {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 14px; height: 14px; border-radius: 50%;
+  border: 1px solid var(--hpw-border-strong);
+  color: var(--hpw-text-tertiary);
+  font-size: 9.5px; font-weight: 700; line-height: 1;
+  cursor: help; user-select: none;
+  transition: color 0.14s ease, border-color 0.14s ease;
+}
+.hpw-help-tip:hover { color: var(--hpw-brand-hover); border-color: var(--hpw-brand-primary); }
 .hpw-cat-manage-list { display: flex; flex-direction: column; gap: 6px; }
 .hpw-cat-row { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; background: var(--hpw-bg-hover); border: 1px solid var(--hpw-border-subtle); }
 
