@@ -529,35 +529,35 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
           {activeTab === 'ai' ? (
             <div className="hpw-settings-section">
-              <div className="hpw-field">
-                <label>AI 模型</label>
-                <HpwSelect
-                  value={currentAiModelValue}
-                  options={aiModelOptions}
-                  onChange={(val) => {
-                    if (!val) {
-                      setDraft((prev) => ({
-                        ...prev,
-                        aiModelMode: 'system',
-                        aiCustomProvider: '',
-                        aiCustomModel: '',
-                      }));
-                      return;
-                    }
-                    const idx = val.indexOf('::');
-                    if (idx > 0) {
-                      setDraft((prev) => ({
-                        ...prev,
-                        aiModelMode: 'custom',
-                        aiCustomProvider: val.slice(0, idx),
-                        aiCustomModel: val.slice(idx + 2),
-                      }));
-                    }
-                  }}
-                />
-              </div>
-
               <div className="hpw-settings-two-col">
+                <div className="hpw-field">
+                  <label>AI 模型</label>
+                  <HpwSelect
+                    value={currentAiModelValue}
+                    options={aiModelOptions}
+                    onChange={(val) => {
+                      if (!val) {
+                        setDraft((prev) => ({
+                          ...prev,
+                          aiModelMode: 'system',
+                          aiCustomProvider: '',
+                          aiCustomModel: '',
+                        }));
+                        return;
+                      }
+                      const idx = val.indexOf('::');
+                      if (idx > 0) {
+                        setDraft((prev) => ({
+                          ...prev,
+                          aiModelMode: 'custom',
+                          aiCustomProvider: val.slice(0, idx),
+                          aiCustomModel: val.slice(idx + 2),
+                        }));
+                      }
+                    }}
+                  />
+                </div>
+
                 <div className="hpw-field">
                   <label>全局默认润色风格</label>
                   <HpwSelect
@@ -571,7 +571,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     }
                   />
                 </div>
+              </div>
 
+              <div className="hpw-settings-two-col">
                 <div className="hpw-field">
                   <label>默认报告周期</label>
                   <HpwSelect
@@ -588,30 +590,30 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     }
                   />
                 </div>
-              </div>
 
-              <div className="hpw-field">
-                <div className="hpw-field-label-row">
-                  <label>周报起始日</label>
-                  <span
-                    className="hpw-help-tip"
-                    role="img"
-                    aria-label="周报起始日说明"
-                    data-tip={'周报统计「起始日 00:00 → 当前时刻」，同时影响工作台「本周」统计\n已归档的历史报告不受影响'}
-                  >
-                    ?
-                  </span>
+                <div className="hpw-field">
+                  <div className="hpw-field-label-row">
+                    <label>周报起始日</label>
+                    <span
+                      className="hpw-help-tip"
+                      role="img"
+                      aria-label="周报起始日说明"
+                      data-tip={'周报统计「起始日 00:00 → 当前时刻」，同时影响工作台「本周」统计\n已归档的历史报告不受影响'}
+                    >
+                      ?
+                    </span>
+                  </div>
+                  <HpwSelect
+                    value={String(normalizeWeekStartDay(draft.weekStartDay))}
+                    options={WEEK_START_OPTIONS}
+                    onChange={(val) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        weekStartDay: normalizeWeekStartDay(Number(val)),
+                      }))
+                    }
+                  />
                 </div>
-                <HpwSelect
-                  value={String(normalizeWeekStartDay(draft.weekStartDay))}
-                  options={WEEK_START_OPTIONS}
-                  onChange={(val) =>
-                    setDraft((prev) => ({
-                      ...prev,
-                      weekStartDay: normalizeWeekStartDay(Number(val)),
-                    }))
-                  }
-                />
               </div>
 
               <div className="hpw-field">
