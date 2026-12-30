@@ -2,6 +2,8 @@
 
 > 基于 [DESIGN.md](./DESIGN.md) 与 DSH 原生 Slot 规范设计。整体采用 **全视口锁高 Bento Dashboard 个人指挥台** 布局：无论项目或任务数量如何增减，核心工作区始终稳固停留在首屏视野内，并支持 **任务分类管理、项目拖拽排序、仓库目录选择与报告逐级聚合（Roll-up）**。
 
+> 实机截图见 [README 的界面预览](../README.md#界面预览)；可交互原型 [prototype.html](./prototype.html) 由 `pnpm prototype` 依据当前构建产物生成，改版后执行 `pnpm build && pnpm prototype && pnpm prototype:shots` 即可同步原型与截图。
+
 ---
 
 ## 1. 设计目标与视觉气质

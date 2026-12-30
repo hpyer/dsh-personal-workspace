@@ -6,11 +6,16 @@
 
 ## 界面预览
 
+> 下面三张截图直接来自可交互原型 [docs/prototype.html](./docs/prototype.html)：原型由 `pnpm prototype` 用**当前版本的构建产物**（`dist/client/index.js`）加 mock 数据生成，因此界面、交互与最新实现保持一致。
+
 ### 深色模式
 ![深色模式看板](https://raw.githubusercontent.com/hpyer/dsh-personal-workspace/main/docs/images/preview-dark.png)
 
 ### 浅色模式
 ![浅色模式看板](https://raw.githubusercontent.com/hpyer/dsh-personal-workspace/main/docs/images/preview-light.png)
+
+### 报告工作台（逐级聚合 + AI 优化）
+![报告工作台抽屉：原稿与 AI 优化结果并排对比](https://raw.githubusercontent.com/hpyer/dsh-personal-workspace/main/docs/images/preview-report.png)
 
 ---
 
@@ -157,7 +162,17 @@ pnpm install
 pnpm typecheck   # TypeScript 类型检查
 pnpm build       # 构建 dist/host/index.js (ESM) 与 dist/client/index.js (CJS)
 pnpm test        # 运行单元测试
+
+pnpm prototype       # 用当前构建产物重新生成交互原型 docs/prototype.html
+pnpm prototype:shots # 无头 Chrome 截图，刷新 docs/images 下的 README 预览图
 ```
+
+### 交互原型与截图
+
+- **原型生成**：`pnpm prototype` 会把 `scripts/prototype/harness.js`（mock 后端）、React/ReactDOM 运行时与 `dist/client/index.js` 一起内联进 `docs/prototype.html`，产出**单文件、离线可用**的交互原型；页面里点选任务、改进度、生成报告等操作走的是真实组件逻辑，只是数据存在内存里，刷新即回到示例数据。
+- **原型参数**：`?theme=dark|light` 强制深浅色，`?open=settings|report` 打开设置弹窗 / 报告抽屉，`?optimize=1` 在报告抽屉里自动跑一次 AI 优化（展示并排对比），`?static=1` 关闭动效（用于稳定截图）。
+- **截图更新**：`pnpm prototype:shots` 使用无头 Chrome（macOS 默认读取 `/Applications/Google Chrome.app`，其他平台可用 `CHROME` 环境变量指定）依次输出深色看板、浅色看板与报告工作台三张预览图。
+- **改版流程**：改动界面后执行 `pnpm build && pnpm prototype && pnpm prototype:shots`，README 预览图与原型即同步到新版本。
 
 ## 相关文档
 
