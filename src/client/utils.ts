@@ -1,4 +1,9 @@
-import type { AiOptimizeStyle, ReportPeriod, WorkspaceSettings } from './types';
+import type {
+  AiOptimizeStyle,
+  ReportPeriod,
+  WeekStartDay,
+  WorkspaceSettings,
+} from './types';
 
 export const PERIOD_LABELS: Record<ReportPeriod, string> = {
   day: '日报',
@@ -22,6 +27,24 @@ export const AI_STYLE_OPTIONS: Array<{ value: AiOptimizeStyle; label: string }> 
   { value: 'detailed', label: '详实完整' },
   { value: 'executive', label: '汇报导向' },
 ];
+
+export const DEFAULT_WEEK_START_DAY: WeekStartDay = 1;
+
+export const WEEK_START_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: '1', label: '周一' },
+  { value: '2', label: '周二' },
+  { value: '3', label: '周三' },
+  { value: '4', label: '周四' },
+  { value: '5', label: '周五' },
+  { value: '6', label: '周六' },
+  { value: '7', label: '周日' },
+];
+
+export function normalizeWeekStartDay(value?: number | null): WeekStartDay {
+  const n = typeof value === 'number' ? value : Number(value);
+  if (!Number.isInteger(n) || n < 1 || n > 7) return DEFAULT_WEEK_START_DAY;
+  return n as WeekStartDay;
+}
 
 export function resolvePeriodAiStyle(
   settings: WorkspaceSettings | undefined,
@@ -154,12 +177,15 @@ export function isTodayIso(iso?: string): boolean {
   return iso ? isSameDay(new Date(iso), new Date()) : false;
 }
 
-export function getStartOfWeek(now: Date): Date {
+export function getStartOfWeek(
+  now: Date,
+  weekStartDay: number = DEFAULT_WEEK_START_DAY,
+): Date {
   const d = new Date(now);
   d.setHours(0, 0, 0, 0);
-  const day = d.getDay();
-  const diff = day === 0 ? 6 : day - 1;
-  d.setDate(d.getDate() - diff);
+  const day = d.getDay() === 0 ? 7 : d.getDay();
+  const startDay = normalizeWeekStartDay(weekStartDay);
+  d.setDate(d.getDate() - ((day - startDay + 7) % 7));
   return d;
 }
 

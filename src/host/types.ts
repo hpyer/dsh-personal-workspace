@@ -8,6 +8,9 @@ export type ReportPeriod =
   | 'half_year'
   | 'year';
 
+/** 周报统计起始日：1=周一 … 7=周日（ISO 语义），默认 1（周一） */
+export type WeekStartDay = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
 export interface TaskCategory {
   id: string;
   name: string;
@@ -77,6 +80,8 @@ export interface WorkspaceSettings {
   aiPeriodStyles?: Partial<Record<ReportPeriod, AiOptimizeStyle>>;
   aiCustomPrompt?: string;
   defaultReportPeriod?: ReportPeriod;
+  /** 周报统计从星期几开始（1=周一 … 7=周日），默认 1 */
+  weekStartDay?: WeekStartDay;
   gitDefaultOnlyMine?: boolean;
   gitDefaultCleanPrefix?: boolean;
 }

@@ -134,6 +134,7 @@ dsh plugin --profile web remove @hpyer/dsh-personal-workspace
 - **存储路径覆盖**：默认数据文件为 `~/.dsh-personal-workspace/workspace.json`，可通过插件配置 `config.dataFile` 指定到自定义路径（如私有云盘或 Git 同步目录）。
 - **报告与 Git 时间口径**：
   - 所有周期报告统一统计**「周期起始时刻（本地时区 00:00:00）→ 当前时刻」**。
+  - 周报起始日默认**周一**，可在「系统设置 → AI 与报告 → 周报起始日」改为周二至周日；该配置同时影响周报统计区间、`periodKey` 与工作台「本周」统计口径，已归档的历史报告保持原样。
   - 从 Git 导入的任务以 commit 的提交时间（`%aI`）作为 `completedAt`，历史提交不会错误计入「今日已完成」或扭曲当日趋势。
 
 ### 3. DSH 插件开发硬性约束

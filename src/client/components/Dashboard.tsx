@@ -1139,11 +1139,11 @@ export const Dashboard: React.FC = () => {
   const sum7 = last7.reduce((acc, x) => acc + x.count, 0);
 
   const weekDoneTasks = useMemo(() => {
-    const startMs = getStartOfWeek(new Date()).getTime();
+    const startMs = getStartOfWeek(new Date(), data.settings?.weekStartDay).getTime();
     return data.tasks.filter(
       (t) => t.done && t.completedAt && new Date(t.completedAt).getTime() >= startMs,
     );
-  }, [data.tasks]);
+  }, [data.tasks, data.settings?.weekStartDay]);
 
   const catMix = useMemo(() => {
     const counts = new Map<string, number>();

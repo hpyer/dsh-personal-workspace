@@ -8,7 +8,13 @@ import type {
   ThemeMode,
   WorkspaceSettings,
 } from '../types';
-import { AI_STYLE_OPTIONS, PERIOD_LABELS, pickRandomCategoryColor } from '../utils';
+import {
+  AI_STYLE_OPTIONS,
+  PERIOD_LABELS,
+  WEEK_START_OPTIONS,
+  normalizeWeekStartDay,
+  pickRandomCategoryColor,
+} from '../utils';
 import { ColorPickerTrigger } from './ColorPickerPopover';
 import { HpwSelect, type SelectOption } from './HpwSelect';
 
@@ -88,6 +94,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     aiPeriodStyles: settings.aiPeriodStyles ? { ...settings.aiPeriodStyles } : {},
     aiCustomPrompt: settings.aiCustomPrompt ?? '',
     defaultReportPeriod: settings.defaultReportPeriod ?? 'day',
+    weekStartDay: settings.weekStartDay ?? 1,
     gitDefaultOnlyMine: settings.gitDefaultOnlyMine ?? true,
     gitDefaultCleanPrefix: settings.gitDefaultCleanPrefix ?? true,
   }));
@@ -580,6 +587,28 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                       }))
                     }
                   />
+                </div>
+              </div>
+
+              <div className="hpw-settings-two-col">
+                <div className="hpw-field">
+                  <label>周报起始日</label>
+                  <HpwSelect
+                    value={String(normalizeWeekStartDay(draft.weekStartDay))}
+                    options={WEEK_START_OPTIONS}
+                    onChange={(val) =>
+                      setDraft((prev) => ({
+                        ...prev,
+                        weekStartDay: normalizeWeekStartDay(Number(val)),
+                      }))
+                    }
+                  />
+                </div>
+
+                <div className="hpw-field">
+                  <span className="hpw-settings-hint">
+                    周报统计「起始日 00:00 → 当前时刻」，同时影响工作台「本周」统计；已归档历史报告不受影响
+                  </span>
                 </div>
               </div>
 

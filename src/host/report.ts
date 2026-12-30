@@ -3,8 +3,11 @@ import type {
   ReportPeriod,
   ReportRecord,
   Task,
+  WeekStartDay,
   WorkspaceData,
 } from './types.js';
+
+export const DEFAULT_WEEK_START_DAY: WeekStartDay = 1;
 
 const PERIOD_LABELS: Record<ReportPeriod, string> = {
   day: '日报',
@@ -29,16 +32,30 @@ export function formatHHMM(dateOrIso: Date | string): string {
 }
 
 /**
+ * 归一化周报起始日：非法或缺失时回退为周一（1）
+ */
+export function normalizeWeekStartDay(value?: number | null): WeekStartDay {
+  const n = typeof value === 'number' ? value : Number(value);
+  if (!Number.isInteger(n) || n < 1 || n > 7) return DEFAULT_WEEK_START_DAY;
+  return n as WeekStartDay;
+}
+
+/**
  * 统一周期起始时刻（本地时区 00:00:00.000 -> 当前时刻）
  */
-export function getStartOfPeriod(period: ReportPeriod, now: Date): Date {
+export function getStartOfPeriod(
+  period: ReportPeriod,
+  now: Date,
+  weekStartDay: number = DEFAULT_WEEK_START_DAY,
+): Date {
   const d = new Date(now);
   d.setHours(0, 0, 0, 0);
   if (period === 'day') return d;
   if (period === 'week') {
-    const day = d.getDay();
-    const diff = day === 0 ? 6 : day - 1;
-    d.setDate(d.getDate() - diff);
+    const startDay = normalizeWeekStartDay(weekStartDay);
+    // JS getDay(): 0=周日；统一转成 1=周一 … 7=周日
+    const day = d.getDay() === 0 ? 7 : d.getDay();
+    d.setDate(d.getDate() - ((day - startDay + 7) % 7));
     return d;
   }
   if (period === 'month') {
@@ -66,11 +83,29 @@ export function getISOWeekKey(date: Date): string {
   return `${d.getUTCFullYear()}-W${pad2(weekNo)}`;
 }
 
-export function getPeriodKey(period: ReportPeriod, date: Date): string {
+/**
+ * 计算周报 periodKey：
+ * 取「周起始日 + 3 天」所在的 ISO 周，保证任意起始日下同一自然周期 key 稳定，
+ * 且默认周一场景与历史已归档的 key 完全一致。
+ */
+export function getWeekPeriodKey(
+  date: Date,
+  weekStartDay: number = DEFAULT_WEEK_START_DAY,
+): string {
+  const mid = getStartOfPeriod('week', date, weekStartDay);
+  mid.setDate(mid.getDate() + 3);
+  return getISOWeekKey(mid);
+}
+
+export function getPeriodKey(
+  period: ReportPeriod,
+  date: Date,
+  weekStartDay: number = DEFAULT_WEEK_START_DAY,
+): string {
   const y = date.getFullYear();
   const m = pad2(date.getMonth() + 1);
   if (period === 'day') return formatYMD(date);
-  if (period === 'week') return getISOWeekKey(date);
+  if (period === 'week') return getWeekPeriodKey(date, weekStartDay);
   if (period === 'month') return `${y}-${m}`;
   if (period === 'quarter') return `${y}-Q${Math.floor(date.getMonth() / 3) + 1}`;
   if (period === 'half_year') return `${y}-${date.getMonth() < 6 ? 'H1' : 'H2'}`;
@@ -103,11 +138,13 @@ export function generateReport(
   data: WorkspaceData,
   period: ReportPeriod = 'day',
   now: Date = new Date(),
+  weekStartDay?: number,
 ): GeneratedReport {
-  const start = getStartOfPeriod(period, now);
+  const startDay = normalizeWeekStartDay(weekStartDay ?? data.settings?.weekStartDay);
+  const start = getStartOfPeriod(period, now, startDay);
   const startMs = start.getTime();
   const endMs = now.getTime();
-  const periodKey = getPeriodKey(period, now);
+  const periodKey = getPeriodKey(period, now, startDay);
   const title = `工作${PERIOD_LABELS[period]}（${periodKey}）`;
 
   const projectMap = new Map<string, Project>();

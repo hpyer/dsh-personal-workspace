@@ -1151,3 +1151,111 @@ test('/api/settings-save persists settings and customizes /api/report-optimize',
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('Weekly report range follows settings.weekStartDay (default Monday)', async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'hpw-week-start-test-'));
+  const dataFile = path.join(tmpDir, 'workspace.json');
+
+  try {
+    const hostMod = await import('../dist/host/index.js');
+    const routes = [];
+    const tools = new Map();
+
+    const fakeCtx = {
+      tools: {
+        register(tool) {
+          tools.set(tool.name, tool);
+          return () => tools.delete(tool.name);
+        },
+      },
+      effect(fn) {
+        fn();
+      },
+      inject(deps, fn) {
+        if (deps.includes('webServer')) {
+          fn({
+            webServer: {
+              register(route) {
+                routes.push(route);
+                return () => {};
+              },
+            },
+          });
+        }
+      },
+    };
+
+    hostMod.apply(fakeCtx, { dataFile });
+
+    const callRoute = async (routePath, body, query = '') => {
+      const fullPath = `/hpyer-personal-workspace${routePath}`;
+      const route = routes.find((r) => r.path === fullPath);
+      assert.ok(route, `Route ${fullPath} should exist`);
+      let statusCode = 200;
+      let rawBody = '';
+      await route.handler(
+        { method: body ? 'POST' : 'GET', url: `${fullPath}${query}`, body },
+        {
+          headersSent: false,
+          writableEnded: false,
+          setHeader() {},
+          end(chunk) {
+            rawBody = String(chunk ?? '');
+            this.writableEnded = true;
+          },
+          get statusCode() {
+            return statusCode;
+          },
+          set statusCode(code) {
+            statusCode = code;
+          },
+        },
+      );
+      return { statusCode, data: rawBody ? JSON.parse(rawBody) : null };
+    };
+
+    const startWeekday = (report) => new Date(report.rangeStart).getDay();
+    const assertMidnight = (report) => {
+      const d = new Date(report.rangeStart);
+      assert.equal(d.getHours(), 0);
+      assert.equal(d.getMinutes(), 0);
+      assert.equal(d.getSeconds(), 0);
+    };
+
+    // 1. 未配置时默认按周一统计周报
+    const defaultWeek = (await callRoute('/api/report-generate', undefined, '?period=week')).data
+      .report;
+    assert.equal(startWeekday(defaultWeek), 1);
+    assertMidnight(defaultWeek);
+
+    // 2. 保存周报起始日为周日：HTTP 接口与模型工具口径同步生效
+    const saved = await callRoute('/api/settings-save', { settings: { weekStartDay: 7 } });
+    assert.equal(saved.statusCode, 200);
+    assert.equal(saved.data.settings.weekStartDay, 7);
+
+    const sundayWeek = (await callRoute('/api/report-generate', undefined, '?period=week')).data
+      .report;
+    assert.equal(startWeekday(sundayWeek), 0);
+    assertMidnight(sundayWeek);
+
+    const toolWeek = await tools.get('hpyer_pw_generate_report').execute({
+      period: 'week',
+      saveArchive: true,
+    });
+    assert.equal(startWeekday(toolWeek), 0);
+    assert.equal(toolWeek.periodKey, sundayWeek.periodKey);
+    assert.ok(toolWeek.archivedReportId);
+
+    // 3. 非法起始日回退为周一（1）
+    const invalid = await callRoute('/api/settings-save', { settings: { weekStartDay: 9 } });
+    assert.equal(invalid.data.settings.weekStartDay, 1);
+    const backToMonday = (await callRoute('/api/report-generate', undefined, '?period=week')).data
+      .report;
+    assert.equal(startWeekday(backToMonday), 1);
+
+    const persisted = JSON.parse(await fs.readFile(dataFile, 'utf8'));
+    assert.equal(persisted.settings.weekStartDay, 1);
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});

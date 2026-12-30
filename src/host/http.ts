@@ -3,7 +3,11 @@ import { promisify } from 'node:util';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { inspectLocalDirectory } from './directory.js';
 import { readRecentGitCommits } from './git.js';
-import { generateReport, getStartOfPeriod } from './report.js';
+import {
+  generateReport,
+  getStartOfPeriod,
+  normalizeWeekStartDay,
+} from './report.js';
 import {
   discoverAvailableModels,
   getCachedAvailableModels,
@@ -248,6 +252,7 @@ export function registerWorkspaceRoutes(
         raw.defaultReportPeriod && VALID_PERIODS.includes(raw.defaultReportPeriod)
           ? raw.defaultReportPeriod
           : 'day',
+      weekStartDay: normalizeWeekStartDay(raw.weekStartDay),
       gitDefaultOnlyMine:
         typeof raw.gitDefaultOnlyMine === 'boolean' ? raw.gitDefaultOnlyMine : undefined,
       gitDefaultCleanPrefix:
@@ -705,7 +710,7 @@ export function registerWorkspaceRoutes(
       : null;
 
     const now = new Date();
-    const rangeStartMs = getStartOfPeriod(period, now).getTime();
+    const rangeStartMs = getStartOfPeriod(period, now, settings.weekStartDay).getTime();
     const rangeEndMs = now.getTime();
 
     const matchedTasks = data.tasks.filter((t) => {

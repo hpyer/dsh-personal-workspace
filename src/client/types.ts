@@ -98,6 +98,8 @@ export interface GeneratedReport {
 
 export type AiModelMode = 'system' | 'custom';
 export type AiOptimizeStyle = 'balanced' | 'concise' | 'detailed' | 'executive';
+/** 周报统计起始日：1=周一 … 7=周日 */
+export type WeekStartDay = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 
 export interface WorkspaceSettings {
   sidebarTitle?: string;
@@ -116,6 +118,7 @@ export interface WorkspaceSettings {
   aiPeriodStyles?: Partial<Record<ReportPeriod, AiOptimizeStyle>>;
   aiCustomPrompt?: string;
   defaultReportPeriod?: ReportPeriod;
+  weekStartDay?: WeekStartDay;
   gitDefaultOnlyMine?: boolean;
   gitDefaultCleanPrefix?: boolean;
 }
