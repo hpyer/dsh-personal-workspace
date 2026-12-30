@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-30
+
+### Added
+- **Configurable Week Start Day (`settings.weekStartDay`)**: Weekly reports can start on any weekday (1 = Monday … 7 = Sunday, default Monday). The setting drives the weekly range, its `periodKey`, the AI optimize task window, and the dashboard "this week" statistics, while archived reports keep their stored ranges.
+- **Chunked Parallel AI Optimization**: Long reports are split at `##` / `###` heading boundaries into up to six chunks (1600-character target) and optimized with up to three concurrent model calls. A failed or structurally broken chunk falls back to its original text instead of failing the whole report, and `degradedCount` reports how many chunks fell back.
+- **Streaming AI Optimization (`POST /api/report-optimize-stream`)**: A new SSE endpoint emits `start`, `preview`, `chunk`, `done`, and `error` events, so the report drawer renders the optimized Markdown while it is still being generated, with throttled preview snapshots and token-level updates in single-pass mode. The JSON endpoint remains as a fallback.
+- **AI Optimization Result Cache**: Successful results are cached for 10 minutes, keyed by period, title, style, model override, report content, and task notes, so repeated optimization requests return instantly.
+
+### Changed
+- **AI & Reports Settings Layout**: AI model, global polish style, default report period, and week start day now share two-column rows instead of full-width dropdowns.
+- **Week Start Day Help Tooltip**: The persistent description was replaced by a question-mark icon whose tooltip explains the statistic window on hover.
+
+### Fixed
+- **No Streaming Output for Short Reports**: Single-pass optimization only refreshed the preview after the model finished; preview snapshots are now pushed while tokens arrive.
+- **SSE Buffered by Response Compression**: Stream events are flushed after every write, marked `no-transform`, and sent over a `TCP_NODELAY` socket, so DSH's gzip middleware no longer delays previews.
+
 ## [1.4.1] - 2026-12-28
 
 ### Fixed
