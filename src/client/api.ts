@@ -47,7 +47,14 @@ export interface OptimizeDoneEvent {
 }
 
 export type OptimizeStreamEvent =
-  | { type: 'start'; mode: 'single' | 'chunked'; total: number; cached?: boolean }
+  | {
+      type: 'start';
+      mode: 'single' | 'chunked';
+      total: number;
+      prefix?: string;
+      cached?: boolean;
+    }
+  | { type: 'preview'; markdown: string }
   | { type: 'chunk'; index: number; total: number; markdown: string }
   | OptimizeDoneEvent
   | { type: 'error'; error: string };

@@ -434,6 +434,7 @@ async function runCompletion(
   system: string,
   user: string,
   parentSignal?: AbortSignal,
+  onDelta?: (delta: string) => void,
 ): Promise<string> {
   const ctrl = new AbortController();
   const onParentAbort = () => ctrl.abort();
@@ -458,6 +459,7 @@ async function runCompletion(
     })) {
       if (chunk.type === 'text-delta' && typeof chunk.text === 'string') {
         collected += chunk.text;
+        onDelta?.(chunk.text);
       }
     }
   } catch (err) {
@@ -513,8 +515,14 @@ export async function optimizeReportWithLlm(
     concurrency?: number;
     /** 外部取消信号（客户端断开连接时触发） */
     signal?: AbortSignal;
-    /** 开始生成时回调一次，告知单次还是分片模式 */
-    onStart?: (info: { mode: 'single' | 'chunked'; total: number }) => void;
+    /** 开始生成时回调一次，告知单次还是分片模式，以及分片模式下已固定的报告头部 */
+    onStart?: (info: {
+      mode: 'single' | 'chunked';
+      total: number;
+      prefix?: string;
+    }) => void;
+    /** 生成过程中推送当前完整预览正文（节流） */
+    onPreview?: (markdown: string) => void;
     /** 每个分片按顺序完成时回调，用于流式渲染 */
     onChunk?: (progress: OptimizeProgress) => void;
   },
@@ -546,12 +554,39 @@ export async function optimizeReportWithLlm(
   const { header, chunks } = splitMarkdownForOptimize(rawMarkdown);
   const total = chunks.length;
   const chunked = total >= 2;
-  input.onStart?.({ mode: chunked ? 'chunked' : 'single', total: chunked ? total : 1 });
+  const prefix = chunked && header ? `${header}\n\n` : '';
+  input.onStart?.({
+    mode: chunked ? 'chunked' : 'single',
+    total: chunked ? total : 1,
+    prefix,
+  });
+
+  // 实时预览节流：按字符增量与时间间隔触发，避免每个 token 都推送
+  let previewBuilder: () => string = () => '';
+  let lastPreviewAt = 0;
+  let lastPreviewLength = 0;
+  const maybePreview = (force = false) => {
+    if (!input.onPreview) return;
+    const markdown = previewBuilder();
+    const now = Date.now();
+    const grown = markdown.length - lastPreviewLength;
+    if (!force && grown < 40 && now - lastPreviewAt < 120) return;
+    lastPreviewAt = now;
+    lastPreviewLength = markdown.length;
+    input.onPreview(markdown);
+  };
 
   if (!chunked) {
     const system = buildSystemPrompt({ period: input.period, style, customPrompt: input.customPrompt }, false);
     const user = buildSingleUserPrompt(input, rawMarkdown, formatTaskNoteContextLines(input.taskNotes));
-    const markdown = `${await runCompletion(llm, selection, system, user, input.signal)}\n`;
+    let streamed = '';
+    previewBuilder = () => streamed;
+    const cleaned = await runCompletion(llm, selection, system, user, input.signal, (delta) => {
+      streamed += delta;
+      maybePreview();
+    });
+    const markdown = `${cleaned}\n`;
+    input.onPreview?.(markdown);
     input.onChunk?.({ index: 0, total: 1, markdown });
     return {
       markdown,
@@ -565,7 +600,29 @@ export async function optimizeReportWithLlm(
 
   const system = buildSystemPrompt({ period: input.period, style, customPrompt: input.customPrompt }, true);
   const results: Array<{ text: string; degraded: boolean } | undefined> = new Array(total);
+  const partials: string[] = new Array(total).fill('');
+  let frontier = 0;
   let flushed = -1;
+
+  previewBuilder = () => {
+    const fragments: string[] = [];
+    for (let index = 0; index < total; index += 1) {
+      const completed = results[index];
+      if (completed) {
+        fragments.push(completed.text);
+        continue;
+      }
+      fragments.push(partials[index]);
+      break;
+    }
+    return mergeOptimizedChunks(header, fragments);
+  };
+
+  const advanceFrontier = () => {
+    while (frontier < total && results[frontier]) {
+      frontier += 1;
+    }
+  };
 
   const flushProgress = () => {
     while (flushed + 1 < total && results[flushed + 1]) {
@@ -596,7 +653,10 @@ export async function optimizeReportWithLlm(
       );
       const user = buildChunkUserPrompt(input, chunk, total, noteLines);
       try {
-        const text = await runCompletion(llm, selection, system, user, input.signal);
+        const text = await runCompletion(llm, selection, system, user, input.signal, (delta) => {
+          partials[index] += delta;
+          if (index === frontier) maybePreview();
+        });
         // 结构校验：片段原有标题若被模型丢弃，回退原文，避免合并后层级错乱
         const keepsHeading = !chunk.heading || /^#{2,3}\s+/m.test(text);
         results[index] = keepsHeading
@@ -606,6 +666,8 @@ export async function optimizeReportWithLlm(
         if (input.signal?.aborted) throw err;
         results[index] = { text: chunk.markdown, degraded: true };
       }
+      advanceFrontier();
+      maybePreview(true);
       flushProgress();
     }
   };
@@ -627,6 +689,7 @@ export async function optimizeReportWithLlm(
   );
   const fragments = results.map((item, index) => item?.text ?? chunks[index].markdown);
   const markdown = mergeOptimizedChunks(header, fragments);
+  input.onPreview?.(markdown);
   if (flushed < total - 1) {
     input.onChunk?.({ index: total - 1, total, markdown });
   }

@@ -231,5 +231,5 @@ export interface WorkspaceData {
 ### 6.4 AI 优化分片并行与流式回填
 - **分片策略**：仅在 `##` / `###` 标题边界切分，保证每片从标题开始；单片段目标 1600 字符、最多 6 片，短报告（<1500 字符）仍走整篇单次调用。
 - **并发与降级**：分片并发上限 3，逐片独立超时；任一分片失败或丢失标题结构时回退该片原文，其余分片照常输出，保证整体不失败。
-- **流式回填**：新增 SSE 端点 `POST /api/report-optimize-stream`（`start` / `chunk` / `done` / `error` 事件），分片按序推送合并后的 Markdown 供抽屉实时预览；原 `POST /api/report-optimize` 保留为 JSON 回退通道。
+- **流式回填**：新增 SSE 端点 `POST /api/report-optimize-stream`（`start` / `preview` / `chunk` / `done` / `error` 事件），生成过程中按 token 增量推送预览快照（约 40 字符或 120ms 节流，单次生成同样生效），分片完成事件用于进度展示；每次写入后调用 `res.flush()` 并设置 `no-transform`，避免 DSH gzip 中间件缓冲 SSE。原 `POST /api/report-optimize` 保留为 JSON 回退通道。
 - **结果缓存**：按「周期 + 标题 + 风格 + 模型 + 报告内容 + 任务备注」哈希缓存 10 分钟（上限 30 条），重复点击「AI 优化」直接命中缓存。

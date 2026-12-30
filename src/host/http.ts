@@ -200,10 +200,12 @@ function writeOptimizeCache(key: string, result: OptimizeReportResult): void {
 }
 
 function sendSse(res: ServerResponse, payload: unknown): void {
-  const target = res as ServerResponse & { destroyed?: boolean };
+  const target = res as ServerResponse & { destroyed?: boolean; flush?: () => void };
   if (target.writableEnded || target.destroyed) return;
   try {
     res.write(`data: ${JSON.stringify(payload)}\n\n`);
+    // DSH 默认启用 gzip 压缩中间件：SSE 必须显式 flush，否则会滞留在压缩缓冲区
+    target.flush?.();
   } catch {
     // 客户端已断开：忽略写入失败，由上层 AbortController 终止模型调用
   }
@@ -874,6 +876,7 @@ export function registerWorkspaceRoutes(
     res.setHeader('Connection', 'keep-alive');
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders?.();
+    res.socket?.setNoDelay?.(true);
 
     const ctrl = new AbortController();
     const onClose = () => {
@@ -905,6 +908,7 @@ export function registerWorkspaceRoutes(
         taskNotes: plan.taskNotes,
         signal: ctrl.signal,
         onStart: (info) => sendSse(res, { type: 'start', ...info, cached: false }),
+        onPreview: (markdown) => sendSse(res, { type: 'preview', markdown }),
         onChunk: (progress) =>
           sendSse(res, {
             type: 'chunk',

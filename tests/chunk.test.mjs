@@ -206,6 +206,12 @@ test('AI optimize runs chunked parallel generation, streams SSE progress and fal
     assert.equal(doneEvent.markdown, chunkEvents[chunkEvents.length - 1].markdown);
     assert.match(doneEvent.markdown, /项目丙 第 1 项交付内容[^\n]*（已优化）/);
 
+    // 2.1 生成过程中持续推送预览快照（不只是分片完成后）
+    const previewEvents = events.filter((e) => e.type === 'preview');
+    assert.ok(previewEvents.length >= 2);
+    assert.ok(previewEvents.every((e) => e.markdown.startsWith('# 工作周报（2026-W53）')));
+    assert.equal(previewEvents[previewEvents.length - 1].markdown, doneEvent.markdown);
+
     // 3. 相同请求命中缓存：不再调用模型，SSE 直接返回 done
     const callsBeforeCache = llmCalls.length;
     const cachedEvents = await invokeStream({
@@ -219,6 +225,124 @@ test('AI optimize runs chunked parallel generation, streams SSE progress and fal
     assert.ok(cachedDone);
     assert.equal(cachedDone.cached, true);
     assert.equal(cachedDone.markdown, doneEvent.markdown);
+  } finally {
+    await fs.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+test('Short reports stream token-level previews in single mode', async () => {
+  const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'hpw-preview-test-'));
+  const dataFile = path.join(tmpDir, 'workspace.json');
+  const markdown = [
+    '# 工作日报（2026-12-30）',
+    '',
+    '> 统计范围：2026-12-30 00:00 ~ 2026-12-30 18:00',
+    '',
+    '## 已完成任务',
+    '',
+    '- [x] [迭代开发] 接口联调',
+    '- [x] [文档编写] 更新使用说明',
+    '',
+  ].join('\n');
+
+  try {
+    const hostMod = await import('../dist/host/index.js');
+    const routes = [];
+    const fakeCtx = {
+      tools: { register: () => () => {} },
+      effect(fn) {
+        fn();
+      },
+      inject(deps, fn) {
+        if (deps.includes('llm')) {
+          fn({
+            llm: {
+              async *stream() {
+                yield { type: 'text-delta', text: '# 工作日报（2026-12-30）\n\n' };
+                yield { type: 'text-delta', text: '## 核心产出\n\n- [迭代开发] 完成接口联调与回归验证\n' };
+                yield { type: 'text-delta', text: '- [文档编写] 更新使用说明并补充示例\n' };
+                yield { type: 'text-delta', text: '- 明日计划：补充监控告警\n' };
+              },
+            },
+          });
+        }
+        if (deps.includes('agentDefaultModel')) {
+          fn({
+            agentDefaultModel: {
+              currentSelection: () => ({ provider: 'deepseek', model: 'deepseek-chat' }),
+            },
+          });
+        }
+        if (deps.includes('webServer')) {
+          fn({
+            webServer: {
+              register(route) {
+                routes.push(route);
+                return () => {};
+              },
+            },
+          });
+        }
+      },
+    };
+
+    hostMod.apply(fakeCtx, { dataFile });
+
+    const route = routes.find(
+      (r) => r.path === '/hpyer-personal-workspace/api/report-optimize-stream',
+    );
+    assert.ok(route);
+
+    const rawWrites = [];
+    await route.handler(
+      {
+        method: 'POST',
+        url: '/hpyer-personal-workspace/api/report-optimize-stream',
+        body: {
+          period: 'day',
+          title: '工作日报（2026-12-30）',
+          markdown,
+          style: 'balanced',
+        },
+      },
+      {
+        statusCode: 200,
+        headersSent: false,
+        writableEnded: false,
+        setHeader() {},
+        write(chunk) {
+          rawWrites.push(String(chunk));
+        },
+        on() {},
+        flushHeaders() {},
+        end() {
+          this.writableEnded = true;
+        },
+      },
+    );
+
+    const events = rawWrites
+      .join('')
+      .split('\n\n')
+      .map((block) => block.trim())
+      .filter(Boolean)
+      .map((block) => JSON.parse(block.replace(/^data:\s*/, '')));
+
+    const startEvent = events.find((e) => e.type === 'start');
+    assert.ok(startEvent);
+    assert.equal(startEvent.mode, 'single');
+    assert.equal(startEvent.total, 1);
+
+    const previewEvents = events.filter((e) => e.type === 'preview');
+    assert.ok(previewEvents.length >= 2, '单次生成也应持续推送预览');
+    for (let i = 1; i < previewEvents.length; i += 1) {
+      assert.ok(previewEvents[i].markdown.length >= previewEvents[i - 1].markdown.length);
+    }
+
+    const doneEvent = events.find((e) => e.type === 'done');
+    assert.ok(doneEvent);
+    assert.equal(doneEvent.mode, 'single');
+    assert.equal(doneEvent.markdown, previewEvents[previewEvents.length - 1].markdown);
+    assert.ok(doneEvent.markdown.includes('完成接口联调'));
   } finally {
     await fs.rm(tmpDir, { recursive: true, force: true });
   }
