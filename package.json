@@ -42,13 +42,17 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
+    "prototype": "node scripts/build-prototype.mjs",
+    "prototype:shots": "node scripts/shoot-prototype.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/*.test.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
     "@types/react": "^18.3.12",
+    "@types/react-dom": "^19.3.0",
     "esbuild": "^0.24.2",
+    "react-dom": "^19.3.1",
     "typescript": "^5.7.2"
   },
   "peerDependencies": {
